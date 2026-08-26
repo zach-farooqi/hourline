@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
+import { Eye, EyeOff } from "lucide-react";
 import { authClient, authEnabled } from "@/lib/auth/client";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { Wordmark } from "@/components/wordmark";
@@ -13,6 +14,7 @@ function Login() {
   const [mode, setMode] = useState<"in" | "up" | "forgot">("in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -83,14 +85,26 @@ function Login() {
             </Field>
             {mode !== "forgot" ? (
               <Field label="Password">
-                <Input
-                  type="password"
-                  required
-                  minLength={8}
-                  autoComplete={mode === "up" ? "new-password" : "current-password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
+                <div className="relative">
+                  <Input
+                    type={showPassword ? "text" : "password"}
+                    required
+                    minLength={8}
+                    autoComplete={mode === "up" ? "new-password" : "current-password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="pr-24"
+                  />
+                  <button
+                    type="button"
+                    className="absolute top-0 right-0 flex h-11 items-center gap-1.5 px-3 text-xs text-muted"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    {showPassword ? "Hide" : "Show"}
+                  </button>
+                </div>
               </Field>
             ) : null}
             {error ? <p className="text-sm text-personal">{error}</p> : null}
