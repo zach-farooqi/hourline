@@ -35,6 +35,7 @@ import {
   saveTaskFn,
   sendMessageFn,
   setBoundFn,
+  setCategoryKindFn,
   startAssignmentFn,
   updateProfileFn,
 } from "@/lib/hourline-api";
@@ -86,6 +87,7 @@ type DesignState = {
   deleteTask: (id: string) => void;
   setBound: (personId: string, date: string, patch: Partial<Pick<DayBound, "wake" | "sleep">>) => void;
   addCategory: (name: string, kind: CategoryKind) => string | null;
+  setCategoryKind: (id: string, kind: CategoryKind) => void;
   renameCategory: (id: string, name: string) => string | null;
   deleteCategory: (id: string) => void;
   addStatus: (name: string) => string | null;
@@ -264,6 +266,13 @@ export const useDesignStore = create<DesignState>((set, get) => ({
     });
     void addCategoryFn({ data: { id, name: trimmed, kind } }).then((snap) => get().applySnap(snap));
     return null;
+  },
+  setCategoryKind: (id, kind) => {
+    if (kind === "wake" || kind === "sleep") return;
+    set({
+      categories: get().categories.map((c) => (c.id === id ? { ...c, kind } : c)),
+    });
+    void setCategoryKindFn({ data: { id, kind } }).then((snap) => get().applySnap(snap));
   },
   renameCategory: (_id, name) => {
     const trimmed = name.trim();

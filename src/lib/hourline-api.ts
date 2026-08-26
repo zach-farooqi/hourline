@@ -746,6 +746,23 @@ export const addCategoryFn = createServerFn({ method: "POST" })
     return loadSnapshot(sql, member);
   });
 
+export const setCategoryKindFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: { id: string; kind: CategoryKind }) => input)
+  .handler(async ({ context, data }) => {
+    const { sql, member, snap } = await forUser(context.userId);
+    if (!member) return snap;
+    if (data.kind === "wake" || data.kind === "sleep") return snap;
+    await sql`
+      update categories
+      set kind = ${data.kind}
+      where id = ${data.id}
+        and company_id = ${member.company_id}
+        and kind not in ('wake', 'sleep')
+    `;
+    return loadSnapshot(sql, member);
+  });
+
 export const deleteCategoryFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((id: string) => id)

@@ -311,6 +311,7 @@ function TaskSheet({
 }) {
   const deleteTask = useDesignStore((s) => s.deleteTask);
   const addCategory = useDesignStore((s) => s.addCategory);
+  const setCategoryKind = useDesignStore((s) => s.setCategoryKind);
   const renameCategory = useDesignStore((s) => s.renameCategory);
   const deleteCategory = useDesignStore((s) => s.deleteCategory);
   const addStatus = useDesignStore((s) => s.addStatus);
@@ -357,6 +358,7 @@ function TaskSheet({
               onAdd={addCategory}
               onRename={renameCategory}
               onDelete={deleteCategory}
+              onSetKind={setCategoryKind}
             />
             <StatusMenu
               value={draft.statusId}
@@ -377,6 +379,14 @@ function TaskSheet({
               label="End"
               value={draft.end ?? ""}
               onChange={(v) => setDraft({ ...draft, end: v || null })}
+              onNow={() => {
+                const done = statuses.find((s) => s.name === "Completed");
+                setDraft({
+                  ...draft,
+                  end: nowHm(),
+                  statusId: done?.id ?? draft.statusId,
+                });
+              }}
               allowEmpty
             />
           </div>
@@ -413,11 +423,13 @@ function TimeField({
   label,
   value,
   onChange,
+  onNow,
   allowEmpty,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  onNow?: () => void;
   allowEmpty?: boolean;
 }) {
   return (
@@ -433,7 +445,7 @@ function TimeField({
         <button
           type="button"
           className="h-11 flex-1 rounded-md bg-surface-2 text-[11px]"
-          onClick={() => onChange(nowHm())}
+          onClick={() => (onNow ? onNow() : onChange(nowHm()))}
         >
           Now
         </button>

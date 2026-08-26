@@ -96,7 +96,14 @@ export function ScrollMenu<T extends { id: string; name: string; builtin?: boole
         className="flex h-11 w-full items-center justify-between rounded-lg bg-surface-2 px-3 text-left text-sm shadow-[0_0_0_1px_rgba(236,234,228,0.12)]"
         onClick={() => setOpen(!open)}
       >
-        <span>{selected?.name ?? "Select"}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="truncate">{selected?.name ?? "Select"}</span>
+          {selected && renderMeta?.(selected) ? (
+            <span className="shrink-0 rounded-full bg-surface px-2 py-0.5 text-[11px] capitalize text-muted">
+              {renderMeta(selected)}
+            </span>
+          ) : null}
+        </span>
         <span className="text-faint">{open ? "–" : "+"}</span>
       </button>
       {open ? (
@@ -232,6 +239,7 @@ export function CategoryMenu({
   onAdd,
   onRename,
   onDelete,
+  onSetKind,
 }: {
   value: string;
   items: Category[];
@@ -239,39 +247,65 @@ export function CategoryMenu({
   onAdd: (name: string, kind: CategoryKind) => string | null;
   onRename: (id: string, name: string) => string | null;
   onDelete: (id: string) => void;
+  onSetKind?: (id: string, kind: CategoryKind) => void;
 }) {
   const [kind, setKind] = useState<CategoryKind>("personal");
+  const selected = items.find((c) => c.id === value);
   return (
-    <ScrollMenu
-      label="Category"
-      value={value}
-      items={items}
-      onChange={onChange}
-      onAdd={(name) => {
-        const err = onAdd(name, kind);
-        if (err) return err;
-        const created = useDesignStore
-          .getState()
-          .categories.find((c) => c.name.toLowerCase() === name.trim().toLowerCase());
-        if (created) onChange(created.id);
-        return null;
-      }}
-      onRename={onRename}
-      onDelete={onDelete}
-      addLabel="Add custom"
-      renderMeta={(c) => c.kind}
-      addExtras={
-        <div className="pb-1">
-          <p className="mb-1 text-[11px] text-faint">Type for this category</p>
+    <div>
+      <ScrollMenu
+        label="Category"
+        value={value}
+        items={items}
+        onChange={onChange}
+        onAdd={(name) => {
+          const err = onAdd(name, kind);
+          if (err) return err;
+          const created = useDesignStore
+            .getState()
+            .categories.find((c) => c.name.toLowerCase() === name.trim().toLowerCase());
+          if (created) onChange(created.id);
+          return null;
+        }}
+        onRename={onRename}
+        onDelete={onDelete}
+        addLabel="Add custom"
+        renderMeta={(c) => c.kind}
+        addExtras={
+          <div className="pb-1">
+            <p className="mb-1 text-[11px] text-faint">Type for this new category</p>
+            <div className="flex gap-1">
+              {(["work", "personal", "break"] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setKind(k)}
+                  className={cn(
+                    "h-9 flex-1 rounded-md text-[11px] capitalize",
+                    kind === k ? "bg-accent text-accent-fg" : "bg-surface text-muted",
+                  )}
+                >
+                  {k}
+                </button>
+              ))}
+            </div>
+          </div>
+        }
+      />
+      {selected && onSetKind ? (
+        <div className="mt-2">
+          <p className="mb-1.5 text-[11px] text-muted">
+            Type · <span className="capitalize text-fg">{selected.kind}</span>
+          </p>
           <div className="flex gap-1">
             {(["work", "personal", "break"] as const).map((k) => (
               <button
                 key={k}
                 type="button"
-                onClick={() => setKind(k)}
+                onClick={() => onSetKind(selected.id, k)}
                 className={cn(
                   "h-9 flex-1 rounded-md text-[11px] capitalize",
-                  kind === k ? "bg-accent text-accent-fg" : "bg-surface text-muted",
+                  selected.kind === k ? "bg-accent text-accent-fg" : "bg-surface-2 text-muted",
                 )}
               >
                 {k}
@@ -279,8 +313,8 @@ export function CategoryMenu({
             ))}
           </div>
         </div>
-      }
-    />
+      ) : null}
+    </div>
   );
 }
 
