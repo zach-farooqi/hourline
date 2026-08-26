@@ -1,3 +1,5 @@
+/** Minutes from local midnight. End < start means overnight (end + 1440). */
+
 export type DayTask = {
   categoryKind: "work" | "personal" | "break" | "wake" | "sleep";
   status: string;

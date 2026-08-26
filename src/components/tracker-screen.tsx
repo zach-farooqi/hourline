@@ -1,0 +1,451 @@
+import { useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight, Pause, Play, Plus, Trash2 } from "lucide-react";
+import { LedgerStat, LoggedGantt, engineTasks } from "@/components/day-map";
+import { Button, Chip } from "@/components/ui";
+import { CategoryMenu, MenuOpenScope, StatusMenu } from "@/components/category-menu";
+import { computeDayTotals, parseHm, spanForTask } from "@/lib/hour-math";
+import { kindTone, type Task } from "@/lib/mock";
+import { useDesignStore } from "@/lib/design-store";
+import { cn, formatClock, formatHm, nowHm, todayIso } from "@/lib/utils";
+
+function shiftDate(iso: string, days: number): string {
+  const d = new Date(`${iso}T12:00:00`);
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function prettyLong(iso: string): string {
+  const d = new Date(`${iso}T12:00:00`);
+  return d.toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+export function TrackerScreen({ personId }: { personId: string }) {
+  const date = useDesignStore((s) => s.date);
+  const setDate = useDesignStore((s) => s.setDate);
+  const tasks = useDesignStore((s) => s.tasks);
+  const bounds = useDesignStore((s) => s.bounds);
+  const people = useDesignStore((s) => s.people);
+  const categories = useDesignStore((s) => s.categories);
+  const statuses = useDesignStore((s) => s.statuses);
+  const holdTask = useDesignStore((s) => s.holdTask);
+  const resumeTask = useDesignStore((s) => s.resumeTask);
+  const upsertTask = useDesignStore((s) => s.upsertTask);
+  const setBound = useDesignStore((s) => s.setBound);
+  const promoteAdmin = useDesignStore((s) => s.promoteAdmin);
+  const isLead = useDesignStore((s) => s.isLead);
+  const meId = useDesignStore((s) => s.meId);
+  const person = people.find((p) => p.id === personId);
+  const dayTasks = tasks.filter((t) => t.personId === personId && t.date === date);
+  const bound = bounds.find((b) => b.personId === personId && b.date === date);
+  const wake = bound?.wake ?? null;
+  const sleep = bound?.sleep ?? null;
+  const isToday = date === todayIso();
+  const clock = nowHm();
+  const nowMin = parseHm(clock);
+  const catMap = useMemo(
+    () => Object.fromEntries(categories.map((c) => [c.id, c])),
+    [categories],
+  );
+  const stMap = useMemo(
+    () => Object.fromEntries(statuses.map((s) => [s.id, s])),
+    [statuses],
+  );
+  const engine = engineTasks(dayTasks, categories);
+  const totals = useMemo(
+    () =>
+      computeDayTotals(engine, { wake, sleep }, { nowMin, isToday }),
+    [engine, wake, sleep, nowMin, isToday],
+  );
+  const [editing, setEditing] = useState<Task | null>(null);
+  const viewingOther = isLead && personId !== meId;
+  const taskCategories = categories.filter((c) => c.kind !== "wake" && c.kind !== "sleep");
+
+  function startNewTask() {
+    const work = categories.find((c) => c.kind === "work");
+    const prog = statuses.find((s) => s.name === "In Progress");
+    setEditing({
+      id: crypto.randomUUID(),
+      personId,
+      date,
+      name: "",
+      categoryId: work?.id ?? categories[0]?.id ?? "",
+      statusId: prog?.id ?? statuses[0]?.id ?? "",
+      start: nowHm(),
+      end: null,
+      notes: "",
+    });
+  }
+
+  const listed = [...dayTasks].sort((a, b) => (a.start ?? "").localeCompare(b.start ?? ""));
+
+  return (
+    <div className="flex flex-col gap-5 pb-10">
+      <header className="flex items-center gap-3">
+        <button
+          type="button"
+          className="grid size-11 place-items-center rounded-full bg-surface"
+          aria-label="Previous day"
+          onClick={() => setDate(shiftDate(date, -1))}
+        >
+          <ChevronLeft className="size-4" />
+        </button>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] uppercase tracking-[0.2em] text-faint">Daily tracker</p>
+          <h1 className="font-display text-[1.65rem] leading-tight font-medium tracking-tight sm:text-4xl">
+            {prettyLong(date)}
+          </h1>
+        </div>
+        <button
+          type="button"
+          className="grid size-11 place-items-center rounded-full bg-surface"
+          aria-label="Next day"
+          onClick={() => setDate(shiftDate(date, 1))}
+        >
+          <ChevronRight className="size-4" />
+        </button>
+        <Button variant="ghost" className="hidden rounded-full sm:inline-flex" onClick={() => setDate(todayIso())}>
+          Today
+        </Button>
+      </header>
+      {viewingOther ? (
+        <p className="text-sm text-muted">
+          {person?.name}
+          {" · editing as CEO"}
+        </p>
+      ) : null}
+      <Button variant="secondary" className="sm:hidden" onClick={() => setDate(todayIso())}>
+        Today
+      </Button>
+      {viewingOther && person?.role === "employee" ? (
+        <Button variant="secondary" onClick={() => promoteAdmin(personId)}>
+          Promote to Admin
+        </Button>
+      ) : null}
+
+      {totals.sleepMissing ? (
+        <p className="rounded-2xl bg-[#2c2618] px-5 py-3.5 text-sm text-[#e4c98a]">
+          Sleep not set yet — awake is counted from wake until now. Add Day Ended when you actually
+          go to bed.
+        </p>
+      ) : null}
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <BoundCard
+          label="Wake · Day started"
+          value={wake}
+          onChange={(v) => setBound(personId, date, { wake: v || null })}
+          onNow={() => setBound(personId, date, { wake: nowHm() })}
+          onClear={() => setBound(personId, date, { wake: null })}
+        />
+        <BoundCard
+          label="Sleep · Day ended"
+          value={sleep}
+          onChange={(v) => setBound(personId, date, { sleep: v || null })}
+          onNow={() => setBound(personId, date, { sleep: nowHm() })}
+          onClear={() => setBound(personId, date, { sleep: null })}
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <LedgerStat label="Productive" value={formatHm(totals.productiveMin)} tone="work" />
+        <LedgerStat label="Personal" value={formatHm(totals.personalMin)} tone="personal" />
+        <LedgerStat label="Buffer" value={formatHm(totals.bufferMin)} tone="buffer" />
+        <LedgerStat label="Awake" value={formatHm(totals.awakeMin)} />
+      </div>
+      <p className="text-xs text-muted">
+        Balance {formatHm(totals.awakeMin)} = productive + personal + buffer
+        {totals.awakeMin === totals.productiveMin + totals.personalMin + totals.bufferMin
+          ? " · matches awake exactly"
+          : ""}
+        .
+      </p>
+
+      <section className="rounded-[28px] bg-surface p-5 shadow-[0_0_0_1px_rgba(236,234,228,0.08)]">
+        <h2 className="text-sm font-medium">Day map</h2>
+        <LoggedGantt
+          tasks={listed}
+          categories={categories}
+          wake={wake}
+          sleep={sleep}
+          nowMin={nowMin}
+          isToday={isToday}
+        />
+      </section>
+
+      <section className="rounded-[28px] bg-surface p-4 shadow-[0_0_0_1px_rgba(236,234,228,0.08)] sm:p-5">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="text-sm font-medium">Tasks</h2>
+          <Button onClick={startNewTask} className="rounded-full">
+            <Plus className="size-4" />
+            Log task
+          </Button>
+        </div>
+        {listed.length === 0 ? (
+          <p className="py-8 text-sm text-muted">Nothing logged this day.</p>
+        ) : (
+          <ul>
+            {listed.map((task) => {
+              const cat = catMap[task.categoryId];
+              const st = stMap[task.statusId];
+              const tone = cat ? kindTone(cat.kind) : "buffer";
+              const span = spanForTask(task.start, task.end, { nowMin, isToday });
+              return (
+                <li
+                  key={task.id}
+                  className="flex flex-col gap-2 border-t border-border py-3 first:border-t-0 sm:flex-row sm:items-center"
+                >
+                  <button
+                    type="button"
+                    className="min-h-11 min-w-0 flex-1 text-left"
+                    onClick={() => setEditing(task)}
+                  >
+                    <span className="block text-xs tabular-nums text-muted">
+                      {formatClock(task.start)}
+                      {task.end ? ` – ${formatClock(task.end)}` : " – now"}
+                    </span>
+                    <span className="mt-0.5 block font-medium">{task.name || "Untitled"}</span>
+                    {task.notes ? (
+                      <span className="mt-0.5 block text-sm text-muted">{task.notes}</span>
+                    ) : null}
+                  </button>
+                  <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
+                    <Chip
+                      className={cn(
+                        tone === "work" && "bg-work/20 text-work",
+                        tone === "personal" && "bg-personal/20 text-personal",
+                      )}
+                    >
+                      {cat?.name}
+                    </Chip>
+                    {span ? (
+                      <Chip className="tabular-nums">{formatHm(span.end - span.start)}</Chip>
+                    ) : null}
+                    <Chip>{st?.name}</Chip>
+                    {st?.name === "In Progress" ? (
+                      <Button variant="secondary" className="h-9 rounded-full px-3" onClick={() => holdTask(task.id)}>
+                        <Pause className="size-3.5" />
+                        Hold
+                      </Button>
+                    ) : null}
+                    {st?.name === "On Hold" ? (
+                      <Button className="h-9 rounded-full px-3" onClick={() => resumeTask(task.id)}>
+                        <Play className="size-3.5" />
+                        Resume
+                      </Button>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      {editing ? (
+        <TaskSheet
+          task={editing}
+          categories={taskCategories}
+          statuses={statuses}
+          onSave={(task) => {
+            upsertTask(task);
+            setEditing(null);
+          }}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function BoundCard({
+  label,
+  value,
+  onChange,
+  onNow,
+  onClear,
+}: {
+  label: string;
+  value: string | null;
+  onChange: (v: string) => void;
+  onNow: () => void;
+  onClear: () => void;
+}) {
+  return (
+    <div className="rounded-[22px] bg-surface p-4 shadow-[0_0_0_1px_rgba(236,234,228,0.08)]">
+      <p className="text-xs text-muted">{label}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <input
+          type="time"
+          value={value ?? ""}
+          onChange={(e) => onChange(e.target.value)}
+          className="h-11 min-w-0 flex-1 rounded-xl bg-bg px-3 text-base tabular-nums text-fg"
+        />
+        <button type="button" className="h-11 rounded-xl bg-surface-2 px-4 text-sm" onClick={onNow}>
+          Now
+        </button>
+        <button type="button" className="h-11 rounded-xl px-3 text-sm text-muted" onClick={onClear}>
+          Clear
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function TaskSheet({
+  task,
+  categories,
+  statuses,
+  onSave,
+  onClose,
+}: {
+  task: Task;
+  categories: ReturnType<typeof useDesignStore.getState>["categories"];
+  statuses: ReturnType<typeof useDesignStore.getState>["statuses"];
+  onSave: (task: Task) => void;
+  onClose: () => void;
+}) {
+  const deleteTask = useDesignStore((s) => s.deleteTask);
+  const addCategory = useDesignStore((s) => s.addCategory);
+  const renameCategory = useDesignStore((s) => s.renameCategory);
+  const deleteCategory = useDesignStore((s) => s.deleteCategory);
+  const addStatus = useDesignStore((s) => s.addStatus);
+  const renameStatus = useDesignStore((s) => s.renameStatus);
+  const deleteStatus = useDesignStore((s) => s.deleteStatus);
+  const [draft, setDraft] = useState<Task>(task);
+  const isNew = task.id.startsWith("t-new-");
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-bg/70 p-3 pt-10 sm:items-center sm:pt-3">
+      <form
+        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-surface p-5 shadow-[0_0_0_1px_rgba(236,234,228,0.12)]"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSave({
+            ...draft,
+            name: draft.name.trim() || "Untitled",
+            start: draft.start,
+            end: draft.end ? draft.end : null,
+          });
+        }}
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <h3 className="font-display text-xl">{isNew ? "New task" : "Edit task"}</h3>
+          <button type="button" className="grid size-11 place-items-center text-sm" onClick={onClose}>
+            Close
+          </button>
+        </div>
+        <div className="flex flex-col gap-3">
+          <label className="text-xs font-medium tracking-wide text-muted">
+            Name
+            <input
+              value={draft.name}
+              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+              placeholder="What are you doing?"
+              className="mt-1.5 h-11 w-full rounded-lg bg-surface-2 px-3 text-base text-fg"
+            />
+          </label>
+          <MenuOpenScope>
+            <CategoryMenu
+              value={draft.categoryId}
+              items={categories}
+              onChange={(id) => setDraft({ ...draft, categoryId: id })}
+              onAdd={addCategory}
+              onRename={renameCategory}
+              onDelete={deleteCategory}
+            />
+            <StatusMenu
+              value={draft.statusId}
+              items={statuses}
+              onChange={(id) => setDraft({ ...draft, statusId: id })}
+              onAdd={addStatus}
+              onRename={renameStatus}
+              onDelete={deleteStatus}
+            />
+          </MenuOpenScope>
+          <div className="grid grid-cols-2 gap-3">
+            <TimeField
+              label="Start"
+              value={draft.start ?? ""}
+              onChange={(v) => setDraft({ ...draft, start: v || null })}
+            />
+            <TimeField
+              label="End"
+              value={draft.end ?? ""}
+              onChange={(v) => setDraft({ ...draft, end: v || null })}
+              allowEmpty
+            />
+          </div>
+          <label className="text-xs font-medium tracking-wide text-muted">
+            Notes
+            <textarea
+              value={draft.notes}
+              onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+              rows={3}
+              className="mt-1.5 w-full rounded-lg bg-surface-2 p-3 text-base text-fg"
+            />
+          </label>
+          <Button type="submit">{isNew ? "Add task" : "Save"}</Button>
+          {!isNew ? (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                deleteTask(task.id);
+                onClose();
+              }}
+            >
+              <Trash2 className="size-3.5" />
+              Delete
+            </Button>
+          ) : null}
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function TimeField({
+  label,
+  value,
+  onChange,
+  allowEmpty,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  allowEmpty?: boolean;
+}) {
+  return (
+    <label className="text-xs font-medium tracking-wide text-muted">
+      {label}
+      <input
+        type="time"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="mt-1.5 h-11 w-full rounded-lg bg-surface-2 px-2 text-base text-fg"
+      />
+      <span className="mt-1 flex gap-1">
+        <button
+          type="button"
+          className="h-11 flex-1 rounded-md bg-surface-2 text-[11px]"
+          onClick={() => onChange(nowHm())}
+        >
+          Now
+        </button>
+        <button
+          type="button"
+          className="h-11 flex-1 rounded-md bg-surface-2 text-[11px]"
+          onClick={() => allowEmpty && onChange("")}
+          disabled={!allowEmpty}
+        >
+          Clear
+        </button>
+      </span>
+    </label>
+  );
+}

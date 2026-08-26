@@ -1,0 +1,249 @@
+import { Bell, Download } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Wordmark } from "@/components/wordmark";
+import { TrackerScreen } from "@/components/tracker-screen";
+import { DashboardScreen } from "@/components/dashboard-screen";
+import { InboxScreen } from "@/components/inbox-screen";
+import { TeamScreen } from "@/components/team-screen";
+import { ChatScreen } from "@/components/chat-screen";
+import { ProfileScreen } from "@/components/profile-screen";
+import { AssignDialog } from "@/components/assign-dialog";
+import { InviteDialog } from "@/components/invite-dialog";
+import { NoticesPanel } from "@/components/notices-panel";
+import { DownloadMenu } from "@/components/download-menu";
+import { Avatar } from "@/components/ui";
+import { useDesignStore, type AppTab } from "@/lib/design-store";
+import { cn } from "@/lib/utils";
+import { RedirectToSignIn } from "@/lib/auth/gates";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
+
+const PRIMARY: { id: AppTab; label: string }[] = [
+  { id: "dashboard", label: "Dashboard" },
+  { id: "today", label: "Daily tracker" },
+];
+
+const MORE: { id: AppTab; label: string; ceoOnly?: boolean }[] = [
+  { id: "team", label: "Team", ceoOnly: true },
+  { id: "inbox", label: "Inbox" },
+  { id: "chat", label: "Chat" },
+];
+
+export function AppShell() {
+  const { user, isPending } = useCurrentUserState();
+  const hydrate = useDesignStore((s) => s.hydrate);
+  const hydrated = useDesignStore((s) => s.hydrated);
+  const waitReason = useDesignStore((s) => s.waitReason);
+  const meId = useDesignStore((s) => s.meId);
+  const isLead = useDesignStore((s) => s.isLead);
+  const tab = useDesignStore((s) => s.tab);
+  const setTab = useDesignStore((s) => s.setTab);
+  const drillPersonId = useDesignStore((s) => s.drillPersonId);
+  const setDrill = useDesignStore((s) => s.setDrill);
+  const notifOpen = useDesignStore((s) => s.notifOpen);
+  const setNotifOpen = useDesignStore((s) => s.setNotifOpen);
+  const notices = useDesignStore((s) => s.notices);
+  const people = useDesignStore((s) => s.people);
+  const date = useDesignStore((s) => s.date);
+  const setDate = useDesignStore((s) => s.setDate);
+  const [downloadOpen, setDownloadOpen] = useState(false);
+
+  useEffect(() => {
+    if (user) void hydrate();
+  }, [user, hydrate]);
+
+  const person = people.find((p) => p.id === meId);
+  const unread = notices.filter((n) => n.personId === meId && !n.read).length;
+  const extra = MORE.filter((t) => !t.ceoOnly || isLead);
+  const trackerId = isLead && drillPersonId ? drillPersonId : meId;
+  const [year, month] = (date || "2026-08-25").split("-").map(Number);
+  const ledger = tab === "today" || tab === "dashboard" || tab === "team";
+
+  if (isPending) {
+    return (
+      <div className="grid min-h-dvh place-items-center bg-bg text-muted">
+        Loading Hourline…
+      </div>
+    );
+  }
+  if (!user) return <RedirectToSignIn />;
+  if (!hydrated) {
+    return (
+      <div className="grid min-h-dvh place-items-center bg-bg text-muted">
+        Opening Pryd…
+      </div>
+    );
+  }
+  if (waitReason) {
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-5">
+        <Wordmark size="md" />
+        <h1 className="font-display mt-8 text-3xl">Waiting on Pryd</h1>
+        <p className="mt-3 text-sm text-muted">{waitReason}</p>
+        <p className="mt-6 text-sm text-faint">Signed in as {user.primaryEmail}</p>
+      </main>
+    );
+  }
+  return (
+    <div className="min-h-dvh bg-bg">
+      <div className="border-b border-border/80">
+        <div className="mx-auto flex max-w-[1180px] items-center gap-1 px-4 py-2.5 sm:px-8">
+          <button
+            type="button"
+            onClick={() => {
+              setDrill(null);
+              setTab("dashboard");
+            }}
+            className="mr-3"
+          >
+            <Wordmark size="sm" />
+          </button>
+          {PRIMARY.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={cn(
+                "hidden h-10 rounded-full px-4 text-sm md:inline-flex md:items-center",
+                tab === t.id ? "bg-surface-2 text-fg" : "text-muted hover:text-fg",
+              )}
+            >
+              {t.label}
+            </button>
+          ))}
+          {extra.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={cn(
+                "hidden h-10 rounded-full px-3 text-sm md:inline-flex md:items-center",
+                tab === t.id ? "bg-surface-2 text-fg" : "text-muted hover:text-fg",
+              )}
+            >
+              {t.label}
+            </button>
+          ))}
+          <div className="ml-auto flex items-center gap-2">
+            {ledger ? (
+              <>
+                <select
+                  value={month}
+                  onChange={(e) =>
+                    setDate(`${year}-${String(e.target.value).padStart(2, "0")}-01`)
+                  }
+                  className="hidden h-10 rounded-full bg-surface px-3 text-sm sm:block"
+                  aria-label="Month"
+                >
+                  {Array.from({ length: 12 }, (_, i) => (
+                    <option key={i + 1} value={i + 1}>
+                      {new Date(2000, i, 1).toLocaleDateString("en-US", { month: "long" })}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={year}
+                  onChange={(e) => setDate(`${e.target.value}-${String(month).padStart(2, "0")}-01`)}
+                  className="hidden h-10 rounded-full bg-surface px-3 text-sm sm:block"
+                  aria-label="Year"
+                >
+                  {[2025, 2026, 2027].map((yr) => (
+                    <option key={yr}>{yr}</option>
+                  ))}
+                </select>
+                <div className="relative">
+                  <button
+                    type="button"
+                    className="grid size-10 place-items-center rounded-full bg-surface"
+                    aria-label="Download this page"
+                    aria-expanded={downloadOpen}
+                    onClick={() => setDownloadOpen((v) => !v)}
+                  >
+                    <Download className="size-4" />
+                  </button>
+                  <DownloadMenu open={downloadOpen} onClose={() => setDownloadOpen(false)} />
+                </div>
+              </>
+            ) : null}
+            <button
+              type="button"
+              className="relative grid size-10 place-items-center rounded-full bg-surface"
+              aria-label="Notifications"
+              onClick={() => setNotifOpen(!notifOpen)}
+            >
+              <Bell className="size-4" />
+              {unread > 0 ? (
+                <span className="absolute top-1 right-1 size-2 rounded-full bg-work" />
+              ) : null}
+            </button>
+            <button
+              type="button"
+              className="grid size-10 place-items-center"
+              aria-label="Profile"
+              onClick={() => setTab("profile")}
+            >
+              <Avatar
+                initials={person?.initials ?? "?"}
+                tone={person?.tone ?? "#4e8d88"}
+                size="sm"
+                photoUrl={person?.photoUrl || user.profileImageUrl}
+              />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {drillPersonId && isLead && (tab === "today" || tab === "dashboard") ? (
+        <div className="mx-auto flex max-w-[1180px] flex-wrap items-center gap-3 px-4 pt-3 sm:px-8">
+          <button
+            type="button"
+            className="h-10 text-sm text-muted"
+            onClick={() => {
+              setDrill(null);
+              setTab("team");
+            }}
+          >
+            ← Back to team
+          </button>
+          <p className="text-sm text-muted">
+            Viewing {people.find((p) => p.id === drillPersonId)?.name}’s ledger
+          </p>
+        </div>
+      ) : null}
+
+      <main className="mx-auto w-full max-w-[1180px] flex-1 px-4 pt-6 pb-28 sm:px-8 md:pb-16">
+        {tab === "today" ? <TrackerScreen personId={trackerId} /> : null}
+        {tab === "dashboard" ? <DashboardScreen personId={trackerId} /> : null}
+        {tab === "inbox" ? <InboxScreen /> : null}
+        {tab === "team" && isLead ? <TeamScreen /> : null}
+        {tab === "chat" ? <ChatScreen /> : null}
+        {tab === "profile" ? <ProfileScreen /> : null}
+      </main>
+
+      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm md:hidden">
+        <ul className="mx-auto flex max-w-[1180px]">
+          {[...PRIMARY, ...extra, { id: "profile" as AppTab, label: "You" }].map((t) => {
+            const on = tab === t.id;
+            return (
+              <li key={t.id} className="flex-1">
+                <button
+                  type="button"
+                  onClick={() => setTab(t.id)}
+                  className={cn(
+                    "flex h-14 w-full flex-col items-center justify-center px-1 text-[10px]",
+                    on ? "text-fg" : "text-faint",
+                  )}
+                >
+                  {t.label}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      <AssignDialog />
+      <InviteDialog />
+      <NoticesPanel />
+    </div>
+  );
+}

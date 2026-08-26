@@ -15,7 +15,7 @@ export type ConnectorTypeName =
 
 export const GoogleDriveTools = {
   search: "google_drive_search",
-  readFile: "google_drive_readFile",
+  readFile: "google_drive_read_file",
   listFolder: "google_drive_list_folder",
   createFolder: "google_drive_create_folder",
   trashFile: "google_drive_trash_file",

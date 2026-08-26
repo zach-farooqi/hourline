@@ -64,7 +64,12 @@ export async function sendMail(input: { to: string; subject: string; html: strin
 export function inviteEmail(input: { to: string; name: string; inviter: string; department: string }) {
   const url = `${appUrl()}/login`;
   const subject = `You're invited to Pryd on Hourline`;
-  const text = `${input.inviter} invited you to Pryd (${input.department}).\n\nCreate your account with this email: ${input.to}\n${url}\n\nUse email and a password (8+ characters).`;
+  const text = `${input.inviter} invited you to Pryd (${input.department}).
+
+Create your account with this email: ${input.to}
+${url}
+
+Use email and a password (8+ characters).`;
   const html = `
     <p>${escapeHtml(input.inviter)} invited you to <strong>Pryd</strong> on Hourline.</p>
     <p>Department: ${escapeHtml(input.department)}</p>
