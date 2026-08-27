@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { Eye, EyeOff } from "lucide-react";
 import { Wordmark } from "@/components/wordmark";
 import { Button, Field, Input } from "@/components/ui";
 import { resetPasswordFn } from "@/lib/hourline-api";
@@ -12,6 +13,7 @@ export const Route = createFileRoute("/reset-password")({
 function ResetPassword() {
   const { token } = Route.useSearch();
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -45,14 +47,26 @@ function ResetPassword() {
           }}
         >
           <Field label="New password">
-            <Input
-              type="password"
-              required
-              minLength={8}
-              autoComplete="new-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
+            <div className="relative">
+              <Input
+                type={showPassword ? "text" : "password"}
+                required
+                minLength={8}
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="pr-24"
+              />
+              <button
+                type="button"
+                className="absolute top-0 right-0 flex h-11 items-center gap-1.5 px-3 text-xs text-muted"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                {showPassword ? "Hide" : "Show"}
+              </button>
+            </div>
           </Field>
           {error ? <p className="text-sm text-personal">{error}</p> : null}
           <Button type="submit" disabled={busy}>
