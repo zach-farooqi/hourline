@@ -12,8 +12,9 @@ export function appUrl() {
 
 function resendFrom() {
   const raw = process.env.RESEND_FROM?.trim();
-  if (raw && !/example\.com/i.test(raw)) return raw;
-  return "Hourline <beth.t@example.com>";
+  // Only a real domain (e.g. prid.io) — never example.com. Dayline uses onboarding@resend.dev.
+  if (raw && /@prid\.io\b/i.test(raw)) return raw;
+  return "beth.t@example.com";
 }
 
 export async function sendMail(input: { to: string; subject: string; html: string; text: string }) {
@@ -61,21 +62,13 @@ export async function sendMail(input: { to: string; subject: string; html: strin
     });
     if (!res.ok) {
       const body = await res.text().catch(() => "");
-      console.error("[mail] resend failed", res.status, body);
+      console.error("[mail] resend failed", res.status, body, "from=", from);
       let detail = "Resend rejected the message.";
       try {
         const parsed = JSON.parse(body) as { message?: string };
         if (parsed.message) detail = parsed.message;
       } catch {
         /* keep default */
-      }
-      if (/only send testing emails|own email/i.test(detail)) {
-        detail =
-          "Resend without a verified domain can only email the address you signed up with. Use Gmail SMTP to invite employees.";
-      }
-      if (/not verified|example\.com/i.test(detail)) {
-        detail =
-          "Resend needs a verified domain to send to employees. Change RESEND_FROM to Hourline <beth.t@example.com> for a self-test, or use Gmail SMTP.";
       }
       return { sent: false as const, reason: "provider" as const, detail };
     }
