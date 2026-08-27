@@ -1,10 +1,23 @@
 import nodemailer from "nodemailer";
 
-const APP_URL =
-  process.env.BETTER_AUTH_URL?.trim() ||
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL
-    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-    : "https://hourline-phi.vercel.app");
+function publicAppUrl() {
+  const raw = [
+    process.env.BETTER_AUTH_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.replace(/^https?:\/\//, "")}`
+      : "",
+  ];
+  for (const c of raw) {
+    const u = (c || "").trim().replace(/\/$/, "");
+    if (!u) continue;
+    if (/example\.com/i.test(u)) continue;
+    if (!/^https?:\/\//i.test(u)) continue;
+    return u;
+  }
+  return "https://hourline-phi.vercel.app";
+}
+
+const APP_URL = publicAppUrl();
 
 export function appUrl() {
   return APP_URL.replace(/\/$/, "");
