@@ -79,8 +79,8 @@ export function InviteDialog() {
             {copied ? "Join link copied" : "Copy join link"}
           </button>
           <p className="text-xs text-faint">
-            Email comes from your Gmail once SMTP is connected (no domain needed). Until then, copy
-            the join link and send it yourself: {JOIN_LINK}
+            Invites send from the Gmail connected in Vercel (no custom domain). If send fails, copy
+            the join link: {JOIN_LINK}
           </p>
         </div>
       </form>

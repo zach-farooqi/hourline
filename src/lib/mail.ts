@@ -38,7 +38,8 @@ export async function sendMail(input: { to: string; subject: string; html: strin
       return { sent: true as const };
     } catch (err) {
       console.error("[mail] smtp failed", err);
-      return { sent: false as const, reason: "provider" as const, detail: "Gmail SMTP rejected the message." };
+      const detail = err instanceof Error ? err.message : "Gmail rejected the message.";
+      return { sent: false as const, reason: "provider" as const, detail };
     }
   }
 
