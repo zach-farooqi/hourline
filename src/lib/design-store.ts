@@ -314,11 +314,12 @@ export const useDesignStore = create<DesignState>((set, get) => ({
       return "That person already joined Pryd.";
     }
     if (snap.lastMail && !snap.lastMail.sent) {
-      const why =
-        snap.lastMail.reason === "no-key"
-          ? "Invite is saved on Team, but email is not connected yet. Copy the join link below and send it yourself."
-          : "Invite is saved on Team, but the email provider rejected it. Copy the join link and send it yourself.";
-      return why;
+      if (snap.lastMail.reason === "no-key") {
+        return "Invite is saved on Team, but email is not connected yet. Copy the join link below and send it yourself.";
+      }
+      return snap.lastMail.detail
+        ? `Invite is saved. Email failed: ${snap.lastMail.detail}`
+        : "Invite is saved on Team, but the email provider rejected it. Copy the join link and send it yourself.";
     }
     return null;
   },

@@ -42,7 +42,7 @@ export type HourlineSnapshot = {
   notices: Notice[];
   conversations: Conversation[];
   departments: { id: string; name: string }[];
-  lastMail?: { sent: boolean; reason?: string; email?: string };
+  lastMail?: { sent: boolean; reason?: string; email?: string; detail?: string };
 };
 
 type MemberRow = {
@@ -501,7 +501,7 @@ export const inviteEmployeeFn = createServerFn({ method: "POST" })
       return { sent: false as const, reason: "provider" };
     });
     const next = await loadSnapshot(sql, member);
-    return { ...next, lastMail: { sent: result.sent, reason: result.sent ? undefined : result.reason, email } };
+    return { ...next, lastMail: { sent: result.sent, reason: result.sent ? undefined : result.reason, email, detail: "detail" in result ? result.detail : undefined } };
   });
 
 export const cancelInviteFn = createServerFn({ method: "POST" })
