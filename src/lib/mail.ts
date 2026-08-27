@@ -12,9 +12,8 @@ export function appUrl() {
 
 function resendFrom() {
   const raw = process.env.RESEND_FROM?.trim();
-  // Only a real domain (e.g. prid.io) — never example.com. Dayline uses onboarding@resend.dev.
   if (raw && /@prid\.io\b/i.test(raw)) return raw;
-  return "beth.t@example.com";
+  return "Hourline <beth.t@resend.dev>";
 }
 
 export async function sendMail(input: { to: string; subject: string; html: string; text: string }) {
