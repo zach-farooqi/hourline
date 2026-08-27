@@ -343,6 +343,8 @@ export function TeamScreen() {
                   <Chip>{person.role === "owner" ? "Owner" : "Admin"}</Chip>
                 ) : person.adminRequested ? (
                   <Chip>Requested admin</Chip>
+                ) : person.deptRequested ? (
+                  <Chip>Requested {person.deptRequested}</Chip>
                 ) : null}
               </span>
               <span className="block text-xs text-muted">

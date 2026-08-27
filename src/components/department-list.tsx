@@ -18,19 +18,6 @@ export function DepartmentList({
   const deleteDepartment = useDesignStore((s) => s.deleteDepartment);
   const selectedId = departments.find((d) => d.name === selected)?.id ?? "";
 
-  if (!editable) {
-    return (
-      <div>
-        {label ? (
-          <span className="mb-1.5 block text-xs font-medium tracking-wide text-muted">{label}</span>
-        ) : null}
-        <div className="flex h-11 w-full items-center rounded-lg bg-surface-2 px-3 text-sm opacity-60">
-          {selected || "—"}
-        </div>
-      </div>
-    );
-  }
-
   return (
     <ScrollMenu
       label={label}

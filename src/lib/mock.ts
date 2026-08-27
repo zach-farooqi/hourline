@@ -12,6 +12,7 @@ export type Person = {
   photoUrl?: string;
   joined: boolean;
   adminRequested?: boolean;
+  deptRequested?: string;
 };
 
 export type Category = {
@@ -74,7 +75,7 @@ export type Notice = {
   body: string;
   at: string;
   read: boolean;
-  kind?: "info" | "admin_request" | "admin_decision";
+  kind?: "info" | "admin_request" | "admin_decision" | "dept_request" | "dept_decision";
   relatedPersonId?: string;
 };
 

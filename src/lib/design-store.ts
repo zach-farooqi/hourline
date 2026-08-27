@@ -23,6 +23,7 @@ import {
   cancelInviteFn,
   completeAssignmentFn,
   decideAdminFn,
+  decideDepartmentFn,
   deleteCategoryFn,
   deleteDepartmentFn,
   deleteStatusFn,
@@ -96,6 +97,7 @@ type DesignState = {
   promoteAdmin: (personId: string) => void;
   requestAdmin: () => void;
   decideAdmin: (personId: string, approve: boolean) => void;
+  decideDepartment: (personId: string, approve: boolean) => void;
   inviteEmployee: (email: string, department: string, name: string) => Promise<string | null>;
   cancelInvite: (id: string) => void;
   assignWork: (input: {
@@ -304,6 +306,9 @@ export const useDesignStore = create<DesignState>((set, get) => ({
   decideAdmin: (personId, approve) => {
     void decideAdminFn({ data: { personId, approve } }).then((snap) => get().applySnap(snap));
   },
+  decideDepartment: (personId, approve) => {
+    void decideDepartmentFn({ data: { personId, approve } }).then((snap) => get().applySnap(snap));
+  },
   inviteEmployee: async (email, department, name) => {
     const trimmedEmail = email.trim().toLowerCase();
     if (!trimmedEmail || !trimmedEmail.includes("@")) return "Enter a valid email.";
@@ -356,13 +361,18 @@ export const useDesignStore = create<DesignState>((set, get) => ({
   },
   saveProfile: (input) => {
     const me = get().meId;
+    const self = get().people.find((p) => p.id === me);
+    const isLead = self?.role === "owner" || self?.role === "admin";
+    const nextDept = input.department ?? self?.department;
     set({
       people: get().people.map((p) =>
         p.id === me
           ? {
               ...p,
               name: input.name.trim() || p.name,
-              department: input.department ?? p.department,
+              department: isLead ? (nextDept ?? p.department) : p.department,
+              deptRequested:
+                !isLead && nextDept && nextDept !== p.department ? nextDept : isLead ? undefined : p.deptRequested,
               photoUrl: input.photoUrl === undefined ? p.photoUrl : input.photoUrl ?? undefined,
               initials: (input.name.trim() || p.name)
                 .split(/\s+/)

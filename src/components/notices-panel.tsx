@@ -8,6 +8,7 @@ export function NoticesPanel() {
   const roleView = useDesignStore((s) => s.roleView);
   const markNoticesRead = useDesignStore((s) => s.markNoticesRead);
   const decideAdmin = useDesignStore((s) => s.decideAdmin);
+  const decideDepartment = useDesignStore((s) => s.decideDepartment);
   const people = useDesignStore((s) => s.people);
   const me = viewerId(roleView);
   const viewer = people.find((p) => p.id === me);
@@ -34,10 +35,14 @@ export function NoticesPanel() {
         </Button>
         <ul className="mt-4 flex flex-1 flex-col gap-2 overflow-y-auto">
           {mine.map((n) => {
-            const pending =
+            const pendingAdmin =
               n.kind === "admin_request" &&
               n.relatedPersonId &&
               people.find((p) => p.id === n.relatedPersonId)?.adminRequested;
+            const pendingDept =
+              n.kind === "dept_request" &&
+              n.relatedPersonId &&
+              people.find((p) => p.id === n.relatedPersonId)?.deptRequested;
             return (
               <li key={n.id} className="rounded-xl bg-surface-2 p-3">
                 <div className="flex items-center justify-between gap-2">
@@ -46,7 +51,7 @@ export function NoticesPanel() {
                 </div>
                 <p className="mt-1 text-sm text-muted">{n.body}</p>
                 <p className="mt-1 text-[11px] tabular-nums text-faint">{n.at}</p>
-                {canApprove && pending && n.relatedPersonId ? (
+                {canApprove && pendingAdmin && n.relatedPersonId ? (
                   <div className="mt-3 flex gap-2">
                     <Button className="flex-1" onClick={() => decideAdmin(n.relatedPersonId!, true)}>
                       Approve
@@ -55,6 +60,20 @@ export function NoticesPanel() {
                       variant="secondary"
                       className="flex-1"
                       onClick={() => decideAdmin(n.relatedPersonId!, false)}
+                    >
+                      Decline
+                    </Button>
+                  </div>
+                ) : null}
+                {canApprove && pendingDept && n.relatedPersonId ? (
+                  <div className="mt-3 flex gap-2">
+                    <Button className="flex-1" onClick={() => decideDepartment(n.relatedPersonId!, true)}>
+                      Approve
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      className="flex-1"
+                      onClick={() => decideDepartment(n.relatedPersonId!, false)}
                     >
                       Decline
                     </Button>

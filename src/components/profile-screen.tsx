@@ -71,6 +71,18 @@ export function ProfileScreen() {
         <Input value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
       <DepartmentList selected={department} onSelect={setDepartment} editable={person.role !== "employee"} />
+      {person.role === "employee" ? (
+        person.deptRequested ? (
+          <p className="text-xs text-muted">
+            Requested {person.deptRequested}. Waiting on Owner or an Admin. You stay in {person.department} until they
+            approve.
+          </p>
+        ) : department !== person.department ? (
+          <p className="text-xs text-muted">Save profile to send this department change for Owner/Admin approval.</p>
+        ) : (
+          <p className="text-xs text-muted">Pick a department, then Save. Owner or Admin must approve the move.</p>
+        )
+      ) : null}
       <p className="text-xs text-muted">
         Role:{" "}
         {person.role === "owner" ? "Owner (CEO)" : person.role === "admin" ? "Admin" : "Employee"}

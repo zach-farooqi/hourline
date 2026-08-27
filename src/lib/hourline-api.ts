@@ -56,6 +56,7 @@ type MemberRow = {
   tone: string;
   photo_url: string | null;
   admin_requested: boolean;
+  dept_requested?: string | null;
 };
 
 function nid() {
@@ -225,6 +226,7 @@ async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapsh
     tone: p.tone,
     joined: true,
     adminRequested: p.admin_requested,
+    deptRequested: p.dept_requested || undefined,
     photoUrl: p.photo_url ?? undefined,
   }));
   const ids = people.map((p) => p.id);
@@ -713,12 +715,69 @@ export const updateProfileFn = createServerFn({ method: "POST" })
     const { sql, member, snap } = await forUser(context.userId);
     if (!member) return snap;
     const name = data.name.trim() || member.name;
-    const department = isLead(member.role) && data.department ? data.department : member.department;
     const photo = data.photoUrl === undefined ? member.photo_url : data.photoUrl;
+    let department = member.department;
+    let deptRequested = member.dept_requested ?? null;
+    if (isLead(member.role) && data.department) {
+      department = data.department;
+      deptRequested = null;
+    } else if (!isLead(member.role) && data.department && data.department !== member.department) {
+      const already = member.dept_requested === data.department;
+      deptRequested = data.department;
+      if (!already) {
+        const leads = await sql<{ user_id: string }>`
+          select user_id from members where company_id = ${member.company_id} and role in ('owner','admin')
+        `;
+        for (const lead of leads) {
+          await sql`
+            insert into notices (id, person_id, title, body, kind, related_person_id)
+            values (
+              ${nid()}, ${lead.user_id},
+              ${`${member.name} requested ${data.department}`},
+              ${`They are in ${member.department} and asked to move to ${data.department}.`},
+              ${"dept_request"}, ${member.user_id}
+            )
+          `;
+        }
+      }
+    } else if (!isLead(member.role) && data.department === member.department) {
+      deptRequested = null;
+    }
     await sql`
-      update members set name = ${name}, department = ${department}, initials = ${initialsOf(name)}, photo_url = ${photo}
+      update members
+      set name = ${name}, department = ${department}, initials = ${initialsOf(name)},
+          photo_url = ${photo}, dept_requested = ${deptRequested}
       where user_id = ${member.user_id}
     `;
+    return loadSnapshot(sql, member);
+  });
+
+export const decideDepartmentFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: { personId: string; approve: boolean }) => input)
+  .handler(async ({ context, data }) => {
+    const { sql, member, snap } = await forUser(context.userId);
+    if (!member || !isLead(member.role)) return snap;
+    const target = (
+      await sql<MemberRow>`select * from members where user_id = ${data.personId} and company_id = ${member.company_id}`
+    )[0];
+    if (!target || !target.dept_requested) return snap;
+    const nextDept = data.approve ? target.dept_requested : target.department;
+    await sql`
+      update members
+      set department = ${nextDept}, dept_requested = null
+      where user_id = ${target.user_id}
+    `;
+    await sql`
+      insert into notices (id, person_id, title, body, kind)
+      values (
+        ${nid()}, ${target.user_id},
+        ${data.approve ? `Department is now ${nextDept}` : "Department change declined"},
+        ${data.approve ? `Owner/Admin approved your move to ${nextDept}.` : `You stay in ${target.department}. You can request again.`},
+        ${"dept_decision"}
+      )
+    `;
+    await sql`update notices set read = true where kind = 'dept_request' and related_person_id = ${target.user_id}`;
     return loadSnapshot(sql, member);
   });
 
