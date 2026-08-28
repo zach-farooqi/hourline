@@ -95,7 +95,7 @@ type DesignState = {
   addStatus: (name: string) => string | null;
   renameStatus: (id: string, name: string) => string | null;
   deleteStatus: (id: string) => void;
-  promoteAdmin: (personId: string) => void;
+  promoteAdmin: (personId: string, role?: "employee" | "admin") => void;
   requestAdmin: () => void;
   decideAdmin: (personId: string, approve: boolean) => void;
   decideDepartment: (personId: string, approve: boolean) => void;
@@ -304,8 +304,8 @@ export const useDesignStore = create<DesignState>((set, get) => ({
   deleteStatus: (id) => {
     void deleteStatusFn({ data: id }).then((snap) => get().applySnap(snap));
   },
-  promoteAdmin: (personId) => {
-    void promoteAdminFn({ data: personId }).then((snap) => get().applySnap(snap));
+  promoteAdmin: (personId, role = "admin") => {
+    void promoteAdminFn({ data: { personId, role } }).then((snap) => get().applySnap(snap));
   },
   requestAdmin: () => {
     void requestAdminFn().then((snap) => get().applySnap(snap));

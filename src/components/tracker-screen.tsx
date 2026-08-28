@@ -121,10 +121,22 @@ export function TrackerScreen({ personId }: { personId: string }) {
       <Button variant="secondary" className="sm:hidden" onClick={() => setDate(todayIso())}>
         Today
       </Button>
-      {viewingOther && person?.role === "employee" ? (
-        <Button variant="secondary" onClick={() => promoteAdmin(personId)}>
-          Promote to Admin
-        </Button>
+      {viewingOther && person && person.role !== "owner" ? (
+        <label className="flex items-center gap-2 text-sm">
+          <span className="text-muted">Access</span>
+          <select
+            value={person.role === "admin" ? "admin" : "employee"}
+            className="h-10 rounded-full bg-surface px-3 text-sm"
+            onChange={(e) =>
+              promoteAdmin(personId, e.target.value === "admin" ? "admin" : "employee")
+            }
+          >
+            <option value="employee">Employee</option>
+            <option value="admin">Admin</option>
+          </select>
+        </label>
+      ) : viewingOther && person?.role === "owner" ? (
+        <p className="text-sm text-muted">Owner access is locked.</p>
       ) : null}
 
       {totals.sleepMissing ? (

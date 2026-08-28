@@ -37,7 +37,7 @@ export function TeamScreen() {
   const setAssignOpen = useDesignStore((s) => s.setAssignOpen);
   const setInviteOpen = useDesignStore((s) => s.setInviteOpen);
   const invites = useDesignStore((s) => s.invites);
-  const cancelInvite = useDesignStore((s) => s.cancelInvite);
+  const promoteAdmin = useDesignStore((s) => s.promoteAdmin);
   const date = useDesignStore((s) => s.date);
   const setDate = useDesignStore((s) => s.setDate);
   const companyName = useDesignStore((s) => s.companyName);
@@ -329,30 +329,42 @@ export function TeamScreen() {
         <h2 className="text-sm font-medium">By person · {dayLabel}</h2>
         <p className="text-xs text-muted">Open anyone for their month, week, and day tracker.</p>
         {personHours.map(({ person, totals, open: o, done: d }) => (
-          <button
+          <div
             key={person.id}
-            type="button"
-            className="flex min-h-14 items-center gap-3 rounded-2xl bg-surface px-3 py-3 text-left shadow-[0_0_0_1px_rgba(236,234,228,0.08)]"
-            onClick={() => setDrill(person.id)}
+            className="flex min-h-14 items-center gap-3 rounded-2xl bg-surface px-3 py-3 shadow-[0_0_0_1px_rgba(236,234,228,0.08)]"
           >
-            <Avatar initials={person.initials} tone={person.tone} />
-            <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-2">
-                <span className="truncate font-medium">{person.name}</span>
-                {person.role !== "employee" ? (
-                  <Chip>{person.role === "owner" ? "Owner" : "Admin"}</Chip>
-                ) : person.adminRequested ? (
-                  <Chip>Requested admin</Chip>
-                ) : person.deptRequested ? (
-                  <Chip>Requested {person.deptRequested}</Chip>
-                ) : null}
+            <button
+              type="button"
+              className="flex min-w-0 flex-1 items-center gap-3 text-left"
+              onClick={() => setDrill(person.id)}
+            >
+              <Avatar initials={person.initials} tone={person.tone} />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2">
+                  <span className="truncate font-medium">{person.name}</span>
+                  {person.role === "owner" ? <Chip>Owner · locked</Chip> : null}
+                  {person.adminRequested && person.role === "employee" ? <Chip>Requested admin</Chip> : null}
+                </span>
+                <span className="block text-xs text-muted">
+                  {person.department} · {formatHm(totals.productiveMin)} productive · {d} done · {o}{" "}
+                  open
+                </span>
               </span>
-              <span className="block text-xs text-muted">
-                {person.department} · {formatHm(totals.productiveMin)} productive · {d} done · {o}{" "}
-                open
-              </span>
-            </span>
-          </button>
+            </button>
+            {person.role === "owner" ? null : (
+              <select
+                value={person.role === "admin" ? "admin" : "employee"}
+                aria-label={`Access for ${person.name}`}
+                className="h-10 shrink-0 rounded-full bg-surface-2 px-3 text-sm"
+                onChange={(e) =>
+                  promoteAdmin(person.id, e.target.value === "admin" ? "admin" : "employee")
+                }
+              >
+                <option value="employee">Employee</option>
+                <option value="admin">Admin</option>
+              </select>
+            )}
+          </div>
         ))}
         {invites.map((inv) => (
           <div

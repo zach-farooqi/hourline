@@ -212,7 +212,11 @@ async function ensureDepartments(sql: Sql, companyId: string) {
 }
 
 async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapshot> {
-  await sql`delete from notices where person_id = ${member.user_id} and (kind = 'info' or kind is null)`;
+  await sql`
+    delete from notices
+    where person_id in (select user_id from members where company_id = ${member.company_id})
+      and (kind is null or kind not in ('admin_request', 'admin_decision', 'dept_request', 'dept_decision'))
+  `;
   const lead = isLead(member.role);
   const peopleRows = await sql<MemberRow>`
     select user_id, company_id, email, name, role, department, initials, tone, admin_requested, dept_requested
@@ -667,14 +671,20 @@ export const decideAdminFn = createServerFn({ method: "POST" })
 
 export const promoteAdminFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((personId: string) => personId)
-  .handler(async ({ context, data: personId }) => {
+  .validator((input: { personId: string; role: "employee" | "admin" }) => input)
+  .handler(async ({ context, data }) => {
     const { sql, member, snap } = await forUser(context.userId);
     if (!member || !isLead(member.role)) return snap;
+    if (data.role !== "employee" && data.role !== "admin") return snap;
+    const target = (
+      await sql<MemberRow>`select * from members where user_id = ${data.personId} and company_id = ${member.company_id}`
+    )[0];
+    if (!target || target.role === "owner") return snap;
     await sql`
-      update members set role = 'admin', admin_requested = false
-      where user_id = ${personId} and company_id = ${member.company_id} and role = 'employee'
+      update members set role = ${data.role}, admin_requested = false
+      where user_id = ${target.user_id} and company_id = ${member.company_id} and role <> 'owner'
     `;
+    await sql`delete from notices where kind = 'admin_request' and related_person_id = ${target.user_id}`;
     return loadSnapshot(sql, member);
   });
 
