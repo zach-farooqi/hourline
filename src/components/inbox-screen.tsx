@@ -20,7 +20,8 @@ export function InboxScreen() {
   const canApprove = viewer?.role === "owner" || viewer?.role === "admin";
   const mine = assignments.filter((a) => a.personId === me);
   const teamFeed = isLead ? assignments : [];
-  const activity = notices.filter((n) => n.personId === me);
+  const ACCESS = new Set(["admin_request", "admin_decision", "dept_request", "dept_decision"]);
+  const activity = notices.filter((n) => n.personId === me && n.kind && ACCESS.has(n.kind));
   const unread = activity.filter((n) => !n.read).length;
 
   useEffect(() => {
@@ -33,7 +34,7 @@ export function InboxScreen() {
         <div>
           <h1 className="font-display text-3xl font-medium tracking-tight">Inbox</h1>
           <p className="text-sm text-muted">
-            Assignments, Start / End, and access requests. Refresh to pull new items.
+            Assignments stay under the lists below. Inbox number is access requests only.
           </p>
         </div>
         {isLead ? <Button onClick={() => setAssignOpen(true)}>Assign</Button> : null}
@@ -53,7 +54,7 @@ export function InboxScreen() {
               n.kind === "dept_request" &&
               n.relatedPersonId &&
               people.find((p) => p.id === n.relatedPersonId)?.deptRequested;
-            const canOpenTracker = n.kind === "info" && n.relatedPersonId;
+            const canOpenTracker = false;
             return (
               <article
                 key={n.id}

@@ -74,37 +74,6 @@ function isLead(role: Person["role"]) {
   return role === "owner" || role === "admin";
 }
 
-async function notify(
-  sql: Sql,
-  personId: string,
-  title: string,
-  body: string,
-  kind: Notice["kind"] = "info",
-  relatedPersonId?: string | null,
-) {
-  await sql`
-    insert into notices (id, person_id, title, body, kind, related_person_id)
-    values (${nid()}, ${personId}, ${title}, ${body}, ${kind ?? "info"}, ${relatedPersonId ?? null})
-  `;
-}
-
-async function notifyLeadsExcept(
-  sql: Sql,
-  companyId: string,
-  exceptUserId: string,
-  title: string,
-  body: string,
-  relatedPersonId: string,
-) {
-  const leads = await sql<{ user_id: string }>`
-    select user_id from members where company_id = ${companyId} and role in ('owner','admin')
-  `;
-  for (const lead of leads) {
-    if (lead.user_id === exceptUserId) continue;
-    await notify(sql, lead.user_id, title, body, "info", relatedPersonId);
-  }
-}
-
 async function authUser(sql: Sql, userId: string) {
   const rows = await sql<{ id: string; name: string; email: string; image: string | null }>`
     select id, name, email, image from "user" where id = ${userId}
@@ -243,6 +212,7 @@ async function ensureDepartments(sql: Sql, companyId: string) {
 }
 
 async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapshot> {
+  await sql`delete from notices where person_id = ${member.user_id} and (kind = 'info' or kind is null)`;
   const lead = isLead(member.role);
   const peopleRows = await sql<MemberRow>`
     select user_id, company_id, email, name, role, department, initials, tone, admin_requested, dept_requested
@@ -315,7 +285,10 @@ async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapsh
     related_person_id: string | null;
   }>`
     select id, person_id, title, body, to_char(at, 'HH24:MI') as at, read, kind, related_person_id
-    from notices where person_id = ${member.user_id} order by at desc
+    from notices
+    where person_id = ${member.user_id}
+      and kind in ('admin_request', 'admin_decision', 'dept_request', 'dept_decision')
+    order by at desc
   `;
   const inviteRows = lead
     ? await sql<Invite>`select id, email, name, department from invites where company_id = ${member.company_id}`
@@ -385,8 +358,16 @@ async function forUser(userId: string) {
 export const bootstrapHourline = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
-    const { snap } = await forUser(context.userId);
-    return snap;
+    const sql = await getSql();
+    const member = await ensureMember(sql, context.userId);
+    if ("wait" in member) return emptySnapshot(context.userId, member.wait);
+    await sql`
+      delete from notices
+      where person_id = ${member.user_id}
+        and read = true
+        and kind in ('admin_decision', 'dept_decision')
+    `;
+    return loadSnapshot(sql, member);
   });
 
 export const saveTaskFn = createServerFn({ method: "POST" })
@@ -430,14 +411,6 @@ export const saveTaskFn = createServerFn({ method: "POST" })
         )[0];
         if (prior && prior.state !== "done") {
           await sql`update assignments set state = 'done' where id = ${linked.assignment_id}`;
-          await notifyLeadsExcept(
-            sql,
-            member.company_id,
-            member.user_id,
-            `${member.name} completed ${linked.title ?? task.name}`,
-            "Ended on their tracker.",
-            task.personId,
-          );
         }
       }
     }
@@ -573,14 +546,6 @@ export const assignWorkFn = createServerFn({ method: "POST" })
         insert into assignments (id, company_id, person_id, title, department, notes, due, state, group_id, target_label)
         values (${id}, ${member.company_id}, ${p.user_id}, ${title}, ${p.department}, ${data.notes.trim()}, ${data.due}, ${"open"}, ${groupId}, ${targetLabel})
       `;
-      await notify(
-        sql,
-        p.user_id,
-        `${member.name} assigned ${title}`,
-        `${targetLabel}${data.due ? ` · due ${data.due}` : ""}`,
-        "info",
-        p.user_id,
-      );
     }
     return loadSnapshot(sql, member);
   });
@@ -608,14 +573,6 @@ export const startAssignmentFn = createServerFn({ method: "POST" })
       insert into tasks (id, person_id, date, name, category_id, status_id, start_hm, end_hm, notes, assignment_id)
       values (${nid()}, ${member.user_id}, ${data.date}, ${asg.title}, ${workCat?.id ?? ""}, ${prog}, ${data.start}, ${null}, ${asg.notes}, ${asg.id})
     `;
-    await notifyLeadsExcept(
-      sql,
-      member.company_id,
-      member.user_id,
-      `${member.name} started ${asg.title}`,
-      "Start = now on their tracker.",
-      member.user_id,
-    );
     return loadSnapshot(sql, member);
   });
 
@@ -637,14 +594,6 @@ export const completeAssignmentFn = createServerFn({ method: "POST" })
       update tasks set end_hm = ${data.end}, status_id = ${done}
       where assignment_id = ${asg.id} and end_hm is null
     `;
-    await notifyLeadsExcept(
-      sql,
-      member.company_id,
-      member.user_id,
-      `${member.name} completed ${asg.title}`,
-      "Ended on their tracker.",
-      member.user_id,
-    );
     return loadSnapshot(sql, member);
   });
 
@@ -712,7 +661,7 @@ export const decideAdminFn = createServerFn({ method: "POST" })
         ${"admin_decision"}
       )
     `;
-    await sql`update notices set read = true where kind = 'admin_request' and related_person_id = ${target.user_id}`;
+    await sql`delete from notices where kind = 'admin_request' and related_person_id = ${target.user_id}`;
     return loadSnapshot(sql, member);
   });
 
@@ -797,7 +746,7 @@ export const decideDepartmentFn = createServerFn({ method: "POST" })
         ${"dept_decision"}
       )
     `;
-    await sql`update notices set read = true where kind = 'dept_request' and related_person_id = ${target.user_id}`;
+    await sql`delete from notices where kind = 'dept_request' and related_person_id = ${target.user_id}`;
     return loadSnapshot(sql, member);
   });
 
