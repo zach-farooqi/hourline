@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Camera } from "lucide-react";
 import { Avatar, Button, Field, Input } from "@/components/ui";
 import { DepartmentList } from "@/components/department-list";
 import { useDesignStore } from "@/lib/design-store";
@@ -13,55 +12,17 @@ export function ProfileScreen() {
   const person = people.find((p) => p.id === meId);
   const [name, setName] = useState(person?.name ?? "");
   const [department, setDepartment] = useState(person?.department ?? "Operations");
-  const [photoUrl, setPhotoUrl] = useState(person?.photoUrl ?? null);
   const [saved, setSaved] = useState(false);
   if (!person) return null;
-
-  function onPhoto(file: File | undefined) {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        const size = 256;
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return;
-        const min = Math.min(img.width, img.height);
-        const sx = (img.width - min) / 2;
-        const sy = (img.height - min) / 2;
-        ctx.drawImage(img, sx, sy, min, min, 0, 0, size, size);
-        const url = canvas.toDataURL("image/jpeg", 0.82);
-        setPhotoUrl(url);
-        saveProfile({ name, department, photoUrl: url });
-        setSaved(true);
-      };
-      img.src = String(reader.result);
-    };
-    reader.readAsDataURL(file);
-  }
 
   return (
     <div className="flex flex-col gap-5 pb-8">
       <header>
         <h1 className="font-display text-3xl font-medium tracking-tight">Profile</h1>
-        <p className="text-sm text-muted">Name and photo are what the team sees in chat.</p>
+        <p className="text-sm text-muted">The team sees your name and initials.</p>
       </header>
       <div className="flex items-center gap-4">
-        <div className="relative">
-          <Avatar initials={person.initials} tone={person.tone} size="lg" photoUrl={photoUrl} />
-          <label className="absolute -right-1 -bottom-1 grid size-11 cursor-pointer place-items-center rounded-full bg-accent text-accent-fg">
-            <Camera className="size-4" />
-            <input
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(e) => onPhoto(e.target.files?.[0])}
-            />
-          </label>
-        </div>
+        <Avatar initials={person.initials} tone={person.tone} size="lg" />
         <div>
           <p className="font-medium">{person.name}</p>
           <p className="text-sm text-muted">{person.email}</p>
@@ -105,7 +66,7 @@ export function ProfileScreen() {
       ) : null}
       <Button
         onClick={() => {
-          saveProfile({ name, department, photoUrl });
+          saveProfile({ name, department });
           setSaved(true);
         }}
       >
