@@ -178,6 +178,7 @@ export const useDesignStore = create<DesignState>((set, get) => ({
   departments: [],
   applySnap: (snap) => set(fromSnap(snap, get().chatId)),
   hydrate: async () => {
+    if (get().hydrated) return;
     try {
       const snap = await bootstrapHourline();
       get().applySnap(snap);

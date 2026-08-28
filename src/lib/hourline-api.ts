@@ -351,7 +351,7 @@ async function forUser(userId: string) {
   return { sql, member, snap: await loadSnapshot(sql, member) };
 }
 
-export const bootstrapHourline = createServerFn({ method: "GET" })
+export const bootstrapHourline = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
     const { snap } = await forUser(context.userId);

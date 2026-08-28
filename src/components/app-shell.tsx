@@ -47,8 +47,9 @@ export function AppShell() {
   const [sessionStuck, setSessionStuck] = useState(false);
 
   useEffect(() => {
-    if (user) void hydrate();
-  }, [user, hydrate]);
+    if (!user || hydrated) return;
+    void hydrate();
+  }, [user?.id, hydrated, hydrate]);
 
   useEffect(() => {
     if (tab === "chat") setTab("dashboard");
