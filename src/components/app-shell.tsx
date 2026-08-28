@@ -46,10 +46,20 @@ export function AppShell() {
   const date = useDesignStore((s) => s.date);
   const setDate = useDesignStore((s) => s.setDate);
   const [downloadOpen, setDownloadOpen] = useState(false);
+  const [sessionStuck, setSessionStuck] = useState(false);
 
   useEffect(() => {
     if (user) void hydrate();
   }, [user, hydrate]);
+
+  useEffect(() => {
+    if (!isPending) {
+      setSessionStuck(false);
+      return;
+    }
+    const t = window.setTimeout(() => setSessionStuck(true), 8000);
+    return () => window.clearTimeout(t);
+  }, [isPending]);
 
   const person = people.find((p) => p.id === meId);
   const unread = notices.filter((n) => n.personId === meId && !n.read).length;
@@ -60,8 +70,23 @@ export function AppShell() {
 
   if (isPending) {
     return (
-      <div className="grid min-h-dvh place-items-center bg-bg text-muted">
-        Loading Hourline…
+      <div className="grid min-h-dvh place-items-center bg-bg px-6 text-center text-muted">
+        {sessionStuck ? (
+          <div className="flex max-w-sm flex-col gap-3">
+            <p>Sign-in is taking too long. Refresh, or open login.</p>
+            <button
+              type="button"
+              className="h-11 rounded-lg bg-accent text-sm text-accent-fg"
+              onClick={() => {
+                window.location.assign("/login");
+              }}
+            >
+              Go to sign in
+            </button>
+          </div>
+        ) : (
+          "Loading Hourline…"
+        )}
       </div>
     );
   }

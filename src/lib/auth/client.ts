@@ -26,6 +26,11 @@ export const authClient = createAuthClient({
       return ctx;
     },
   },
+  session: {
+    refetchInterval: 0,
+    refetchOnWindowFocus: false,
+    refetchWhenOffline: false,
+  },
 });
 
 /**
