@@ -111,8 +111,9 @@ export function TeamScreen() {
 
   const personHours = logging.map((p) => {
     const totals = personDay(p.id, date);
-    const open = assignments.filter((a) => a.personId === p.id && a.state !== "done").length;
-    const done = assignments.filter((a) => a.personId === p.id && a.state === "done").length;
+    const dayTasks = tasks.filter((t) => t.personId === p.id && t.date === date);
+    const open = dayTasks.filter((t) => !t.end).length;
+    const done = dayTasks.filter((t) => Boolean(t.end)).length;
     return { person: p, totals, open, done };
   });
 
@@ -135,16 +136,16 @@ export function TeamScreen() {
 
   return (
     <div className="flex flex-col gap-6 pb-10">
-      <header className="flex items-start justify-between gap-3">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="text-[11px] uppercase tracking-[0.2em] text-faint">Team ledger</p>
-          <h1 className="font-display mt-1 text-4xl font-medium tracking-tight">{companyName}</h1>
+          <h1 className="font-display mt-1 text-3xl font-medium tracking-tight sm:text-4xl">{companyName}</h1>
           <p className="mt-1 text-sm text-muted">
             {monthLabel} · {logging.length} logging · {invites.length} invite
             {invites.length === 1 ? "" : "s"} pending
           </p>
         </div>
-        <div className="flex flex-col gap-2">
+        <div className="flex gap-2">
           <Button onClick={() => setInviteOpen(true)}>Add people</Button>
           <Button variant="secondary" onClick={() => setAssignOpen(true)}>
             Assign
@@ -339,7 +340,7 @@ export function TeamScreen() {
           <div
             key={person.id}
             className={cn(
-              "flex min-h-14 items-center gap-3 rounded-2xl bg-surface px-3 py-3 shadow-[0_0_0_1px_rgba(236,234,228,0.08)]",
+              "flex flex-col gap-3 rounded-2xl bg-surface px-3 py-3 shadow-[0_0_0_1px_rgba(236,234,228,0.08)] sm:flex-row sm:items-center",
               person.countInTeam === false ? "opacity-60" : "",
             )}
           >
@@ -350,75 +351,77 @@ export function TeamScreen() {
             >
               <Avatar initials={person.initials} tone={person.tone} />
               <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-2">
+                <span className="flex min-w-0 items-center gap-2">
                   <span className="truncate font-medium">{person.name}</span>
-                  {person.role === "owner" ? <Chip>Owner · locked</Chip> : null}
+                  {person.role === "owner" ? <Chip>Owner</Chip> : null}
                   {person.adminRequested && person.role === "employee" ? <Chip>Requested admin</Chip> : null}
                 </span>
                 <span className="block text-xs text-muted">
-                  {person.department} · {formatHm(totals.productiveMin)} productive · {d} done · {o}{" "}
-                  open
+                  {person.department} · {formatHm(totals.productiveMin)} this day
+                  {d || o ? ` · ${d} ended · ${o} open` : ""}
                 </span>
               </span>
             </button>
-            {person.role === "owner" ? (
-              <Chip>Owner · locked</Chip>
-            ) : (
-              <div className="flex shrink-0 items-center gap-2">
-                <select
-                  value={person.role === "admin" ? "admin" : "employee"}
-                  aria-label={`Access for ${person.name}`}
-                  className="h-10 rounded-full bg-surface-2 px-3 text-sm"
-                  onChange={(e) =>
-                    promoteAdmin(person.id, e.target.value === "admin" ? "admin" : "employee")
-                  }
-                >
-                  <option value="employee">Employee</option>
-                  <option value="admin">Admin</option>
-                </select>
-                <button
-                  type="button"
-                  className="h-10 px-3 text-sm text-muted hover:text-fg"
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        `Remove ${person.name} from Pryd? Their hours stay off the team. You can invite this email again later.`,
-                      )
-                    ) {
-                      removeMember(person.id);
+            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+              {person.role === "owner" ? (
+                <span className="text-xs text-muted">Access locked</span>
+              ) : (
+                <>
+                  <select
+                    value={person.role === "admin" ? "admin" : "employee"}
+                    aria-label={`Access for ${person.name}`}
+                    className="h-10 min-w-[7.5rem] flex-1 rounded-full bg-surface-2 px-3 text-sm sm:flex-none"
+                    onChange={(e) =>
+                      promoteAdmin(person.id, e.target.value === "admin" ? "admin" : "employee")
                     }
-                  }}
-                >
-                  Remove
-                </button>
-              </div>
-            )}
-            <button
-              type="button"
-              role="switch"
-              aria-checked={person.countInTeam !== false}
-              aria-label={`Count ${person.name} in team hours`}
-              className={cn(
-                "h-10 shrink-0 rounded-full px-3 text-sm",
-                person.countInTeam === false ? "bg-surface-2 text-muted" : "bg-work/20 text-fg",
+                  >
+                    <option value="employee">Employee</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                  <button
+                    type="button"
+                    className="h-10 px-3 text-sm text-muted hover:text-fg"
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `Remove ${person.name} from Pryd? Their hours stay off the team. You can invite this email again later.`,
+                        )
+                      ) {
+                        removeMember(person.id);
+                      }
+                    }}
+                  >
+                    Remove
+                  </button>
+                </>
               )}
-              onClick={() => setCountInTeam(person.id, person.countInTeam === false)}
-            >
-              {person.countInTeam === false ? "Hours off" : "Hours on"}
-            </button>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={person.countInTeam !== false}
+                aria-label={`Count ${person.name} in team hours`}
+                className={cn(
+                  "h-10 rounded-full px-3 text-sm",
+                  person.countInTeam === false ? "bg-surface-2 text-muted" : "bg-work/20 text-fg",
+                )}
+                onClick={() => setCountInTeam(person.id, person.countInTeam === false)}
+              >
+                {person.countInTeam === false ? "Hours off" : "Hours on"}
+              </button>
+            </div>
           </div>
         ))}
         {invites.map((inv) => (
           <div
             key={inv.id}
-            className="flex min-h-14 items-center justify-between gap-3 rounded-xl bg-surface px-4 py-3"
+            className="flex flex-col gap-2 rounded-xl bg-surface px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
           >
-            <p className="min-w-0 text-sm text-muted">
+            <p className="min-w-0 break-all text-sm text-muted">
               {inv.name} · {inv.email} · {inv.department}. Hidden from logging until they join.
             </p>
             <button
               type="button"
-              className="h-11 shrink-0 px-2 text-sm text-muted"
+              className="h-11 shrink-0 self-start px-2 text-sm text-muted sm:self-auto"
               onClick={() => cancelInvite(inv.id)}
             >
               Cancel

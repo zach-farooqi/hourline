@@ -263,7 +263,7 @@ export function AppShell() {
                     on ? "text-fg" : "text-faint",
                   )}
                 >
-                  {t.label}
+                  {t.id === "dashboard" ? "Dash" : t.id === "today" ? "Day" : t.label}
                   {t.id === "inbox" && inboxCount > 0 ? (
                     <span className="mt-0.5 grid min-w-4 h-4 place-items-center rounded-full bg-work px-1 text-[9px] text-white">
                       {inboxCount > 9 ? "9+" : inboxCount}
