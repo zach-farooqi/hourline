@@ -18,8 +18,8 @@ export function InboxScreen() {
   const me = viewerId(roleView);
   const viewer = people.find((p) => p.id === me);
   const canApprove = viewer?.role === "owner" || viewer?.role === "admin";
-  const mine = assignments.filter((a) => a.personId === me);
-  const teamFeed = isLead ? assignments : [];
+  const mine = assignments.filter((a) => a.personId === me && a.state !== "done");
+  const teamFeed = isLead ? assignments.filter((a) => a.state !== "done") : [];
   const ACCESS = new Set(["admin_request", "admin_decision", "dept_request", "dept_decision"]);
   const activity = notices.filter((n) => n.personId === me && n.kind && ACCESS.has(n.kind));
   const unread = activity.filter((n) => !n.read).length;
