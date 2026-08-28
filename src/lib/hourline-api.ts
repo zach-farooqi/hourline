@@ -399,19 +399,6 @@ export const saveTaskFn = createServerFn({ method: "POST" })
         )[0];
         if (prior && prior.state !== "done") {
           await sql`update assignments set state = 'done' where id = ${linked.assignment_id}`;
-          const leads = await sql<{ user_id: string }>`
-            select user_id from members where company_id = ${member.company_id} and role in ('owner','admin')
-          `;
-          for (const lead of leads) {
-            await sql`
-              insert into notices (id, person_id, title, body, kind)
-              values (
-                ${nid()}, ${lead.user_id},
-                ${`${member.name} completed ${linked.title ?? task.name}`},
-                ${"End time written on their tracker."}, ${"info"}
-              )
-            `;
-          }
         }
       }
     }
@@ -547,10 +534,6 @@ export const assignWorkFn = createServerFn({ method: "POST" })
         insert into assignments (id, company_id, person_id, title, department, notes, due, state, group_id, target_label)
         values (${id}, ${member.company_id}, ${p.user_id}, ${title}, ${p.department}, ${data.notes.trim()}, ${data.due}, ${"open"}, ${groupId}, ${targetLabel})
       `;
-      await sql`
-        insert into notices (id, person_id, title, body, kind)
-        values (${nid()}, ${p.user_id}, ${`${member.name} assigned ${title}`}, ${targetLabel}${data.due ? ` · due ${data.due}` : ""}, ${"info"})
-      `;
     }
     return loadSnapshot(sql, member);
   });
@@ -578,15 +561,6 @@ export const startAssignmentFn = createServerFn({ method: "POST" })
       insert into tasks (id, person_id, date, name, category_id, status_id, start_hm, end_hm, notes, assignment_id)
       values (${nid()}, ${member.user_id}, ${data.date}, ${asg.title}, ${workCat?.id ?? ""}, ${prog}, ${data.start}, ${null}, ${asg.notes}, ${asg.id})
     `;
-    const leads = await sql<{ user_id: string }>`
-      select user_id from members where company_id = ${member.company_id} and role in ('owner','admin')
-    `;
-    for (const lead of leads) {
-      await sql`
-        insert into notices (id, person_id, title, body, kind)
-        values (${nid()}, ${lead.user_id}, ${`${member.name} started ${asg.title}`}, ${"Start = now on their tracker."}, ${"info"})
-      `;
-    }
     return loadSnapshot(sql, member);
   });
 
@@ -608,15 +582,6 @@ export const completeAssignmentFn = createServerFn({ method: "POST" })
       update tasks set end_hm = ${data.end}, status_id = ${done}
       where assignment_id = ${asg.id} and end_hm is null
     `;
-    const leads = await sql<{ user_id: string }>`
-      select user_id from members where company_id = ${member.company_id} and role in ('owner','admin')
-    `;
-    for (const lead of leads) {
-      await sql`
-        insert into notices (id, person_id, title, body, kind)
-        values (${nid()}, ${lead.user_id}, ${`${member.name} completed ${asg.title}`}, ${"End time written on their tracker."}, ${"info"})
-      `;
-    }
     return loadSnapshot(sql, member);
   });
 

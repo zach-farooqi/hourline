@@ -65,7 +65,15 @@ export function AppShell() {
   }, [isPending]);
 
   const person = people.find((p) => p.id === meId);
-  const unread = notices.filter((n) => n.personId === meId && !n.read).length;
+  const unread = notices.filter(
+    (n) =>
+      n.personId === meId &&
+      !n.read &&
+      (n.kind === "admin_request" ||
+        n.kind === "dept_request" ||
+        n.kind === "admin_decision" ||
+        n.kind === "dept_decision"),
+  ).length;
   const extra = MORE.filter((t) => !t.ceoOnly || isLead);
   const trackerId = isLead && drillPersonId ? drillPersonId : meId;
   const [year, month] = (date || "2026-08-25").split("-").map(Number);

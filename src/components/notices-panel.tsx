@@ -13,7 +13,11 @@ export function NoticesPanel() {
   const me = viewerId(roleView);
   const viewer = people.find((p) => p.id === me);
   const canApprove = viewer?.role === "owner" || viewer?.role === "admin";
-  const mine = notices.filter((n) => n.personId === me);
+  const mine = notices.filter(
+    (n) =>
+      n.personId === me &&
+      n.kind !== "info",
+  );
 
   if (!open) return null;
 
