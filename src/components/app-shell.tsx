@@ -1,4 +1,4 @@
-import { Bell, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Wordmark } from "@/components/wordmark";
 import { TrackerScreen } from "@/components/tracker-screen";
@@ -8,7 +8,6 @@ import { TeamScreen } from "@/components/team-screen";
 import { ProfileScreen } from "@/components/profile-screen";
 import { AssignDialog } from "@/components/assign-dialog";
 import { InviteDialog } from "@/components/invite-dialog";
-import { NoticesPanel } from "@/components/notices-panel";
 import { DownloadMenu } from "@/components/download-menu";
 import { Avatar } from "@/components/ui";
 import { useDesignStore, type AppTab } from "@/lib/design-store";
@@ -37,8 +36,6 @@ export function AppShell() {
   const setTab = useDesignStore((s) => s.setTab);
   const drillPersonId = useDesignStore((s) => s.drillPersonId);
   const setDrill = useDesignStore((s) => s.setDrill);
-  const notifOpen = useDesignStore((s) => s.notifOpen);
-  const setNotifOpen = useDesignStore((s) => s.setNotifOpen);
   const notices = useDesignStore((s) => s.notices);
   const people = useDesignStore((s) => s.people);
   const date = useDesignStore((s) => s.date);
@@ -65,15 +62,7 @@ export function AppShell() {
   }, [isPending]);
 
   const person = people.find((p) => p.id === meId);
-  const unread = notices.filter(
-    (n) =>
-      n.personId === meId &&
-      !n.read &&
-      (n.kind === "admin_request" ||
-        n.kind === "dept_request" ||
-        n.kind === "admin_decision" ||
-        n.kind === "dept_decision"),
-  ).length;
+  const unread = notices.filter((n) => n.personId === meId && !n.read).length;
   const extra = MORE.filter((t) => !t.ceoOnly || isLead);
   const trackerId = isLead && drillPersonId ? drillPersonId : meId;
   const [year, month] = (date || "2026-08-25").split("-").map(Number);
@@ -152,11 +141,16 @@ export function AppShell() {
               type="button"
               onClick={() => setTab(t.id)}
               className={cn(
-                "hidden h-10 rounded-full px-3 text-sm md:inline-flex md:items-center",
+                "hidden h-10 rounded-full px-3 text-sm md:inline-flex md:items-center gap-1.5",
                 tab === t.id ? "bg-surface-2 text-fg" : "text-muted hover:text-fg",
               )}
             >
               {t.label}
+              {t.id === "inbox" && unread > 0 ? (
+                <span className="grid min-w-5 h-5 place-items-center rounded-full bg-work px-1 text-[10px] font-medium text-white">
+                  {unread > 9 ? "9+" : unread}
+                </span>
+              ) : null}
             </button>
           ))}
           <div className="ml-auto flex items-center gap-2">
@@ -200,17 +194,6 @@ export function AppShell() {
                 </div>
               </>
             ) : null}
-            <button
-              type="button"
-              className="relative grid size-10 place-items-center rounded-full bg-surface"
-              aria-label="Notifications"
-              onClick={() => setNotifOpen(!notifOpen)}
-            >
-              <Bell className="size-4" />
-              {unread > 0 ? (
-                <span className="absolute top-1 right-1 size-2 rounded-full bg-work" />
-              ) : null}
-            </button>
             <button
               type="button"
               className="grid size-10 place-items-center"
@@ -268,6 +251,11 @@ export function AppShell() {
                   )}
                 >
                   {t.label}
+                  {t.id === "inbox" && unread > 0 ? (
+                    <span className="mt-0.5 grid min-w-4 h-4 place-items-center rounded-full bg-work px-1 text-[9px] text-white">
+                      {unread > 9 ? "9+" : unread}
+                    </span>
+                  ) : null}
                 </button>
               </li>
             );
@@ -277,7 +265,6 @@ export function AppShell() {
 
       <AssignDialog />
       <InviteDialog />
-      <NoticesPanel />
     </div>
   );
 }

@@ -77,6 +77,7 @@ type DesignState = {
   setDate: (date: string) => void;
   setTab: (tab: AppTab) => void;
   setDrill: (id: string | null) => void;
+  openTrackerFor: (personId: string) => void;
   setAssignOpen: (open: boolean) => void;
   setInviteOpen: (open: boolean) => void;
   setNotifOpen: (open: boolean) => void;
@@ -196,6 +197,11 @@ export const useDesignStore = create<DesignState>((set, get) => ({
     set({
       drillPersonId: id,
       tab: id ? "dashboard" : "team",
+    }),
+  openTrackerFor: (personId) =>
+    set({
+      drillPersonId: personId === get().meId ? null : personId,
+      tab: "today",
     }),
   setAssignOpen: (open) => set({ assignOpen: open }),
   setInviteOpen: (open) => set({ inviteOpen: open }),
@@ -353,7 +359,7 @@ export const useDesignStore = create<DesignState>((set, get) => ({
     void startAssignmentFn({ data: { id, date: get().date || todayIso(), start: nowHm() } }).then(
       (snap) => {
         get().applySnap(snap);
-        set({ tab: "today" });
+        set({ tab: "today", drillPersonId: null });
       },
     );
   },
