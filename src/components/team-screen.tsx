@@ -370,7 +370,7 @@ export function TeamScreen() {
                   <select
                     value={person.role === "admin" ? "admin" : "employee"}
                     aria-label={`Access for ${person.name}`}
-                    className="h-10 min-w-[7.5rem] flex-1 rounded-full bg-surface-2 px-3 text-sm sm:flex-none"
+                    className="h-10 min-w-[7.5rem] flex-1 rounded-full bg-surface-2 px-3 pr-8 text-sm sm:flex-none"
                     onChange={(e) =>
                       promoteAdmin(person.id, e.target.value === "admin" ? "admin" : "employee")
                     }

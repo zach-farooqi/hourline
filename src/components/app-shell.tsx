@@ -174,7 +174,7 @@ export function AppShell() {
                   onChange={(e) =>
                     setDate(`${year}-${String(e.target.value).padStart(2, "0")}-01`)
                   }
-                  className="hidden h-10 rounded-full bg-surface px-3 text-sm sm:block"
+                  className="hidden h-10 rounded-full bg-surface px-3 pr-8 text-sm sm:block"
                   aria-label="Month"
                 >
                   {Array.from({ length: 12 }, (_, i) => (
@@ -186,7 +186,7 @@ export function AppShell() {
                 <select
                   value={year}
                   onChange={(e) => setDate(`${e.target.value}-${String(month).padStart(2, "0")}-01`)}
-                  className="hidden h-10 rounded-full bg-surface px-3 text-sm sm:block"
+                  className="hidden h-10 rounded-full bg-surface px-3 pr-8 text-sm sm:block"
                   aria-label="Year"
                 >
                   {[2025, 2026, 2027].map((yr) => (
@@ -228,7 +228,7 @@ export function AppShell() {
               onChange={(e) =>
                 setDate(`${year}-${String(e.target.value).padStart(2, "0")}-01`)
               }
-              className="h-11 min-h-11 flex-1 rounded-full bg-surface px-3 text-sm"
+              className="h-11 min-h-11 flex-1 rounded-full bg-surface px-3 pr-8 text-sm"
               aria-label="Month"
             >
               {Array.from({ length: 12 }, (_, i) => (
@@ -240,7 +240,7 @@ export function AppShell() {
             <select
               value={year}
               onChange={(e) => setDate(`${e.target.value}-${String(month).padStart(2, "0")}-01`)}
-              className="h-11 min-h-11 w-[5.5rem] rounded-full bg-surface px-3 text-sm"
+              className="h-11 min-h-11 w-[6.25rem] rounded-full bg-surface px-3 pr-8 text-sm"
               aria-label="Year"
             >
               {[2025, 2026, 2027].map((yr) => (
