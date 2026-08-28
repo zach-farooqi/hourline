@@ -57,6 +57,7 @@ type MemberRow = {
   photo_url: string | null;
   admin_requested: boolean;
   dept_requested?: string | null;
+  count_in_team?: boolean;
 };
 
 function nid() {
@@ -212,6 +213,7 @@ async function ensureDepartments(sql: Sql, companyId: string) {
 }
 
 async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapshot> {
+  await sql`alter table members add column if not exists count_in_team boolean not null default true`;
   await sql`
     delete from notices
     where person_id in (select user_id from members where company_id = ${member.company_id})
@@ -219,7 +221,7 @@ async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapsh
   `;
   const lead = isLead(member.role);
   const peopleRows = await sql<MemberRow>`
-    select user_id, company_id, email, name, role, department, initials, tone, admin_requested, dept_requested
+    select user_id, company_id, email, name, role, department, initials, tone, admin_requested, dept_requested, count_in_team
     from members where company_id = ${member.company_id} order by name
   `;
   const people: Person[] = peopleRows.map((p) => ({
@@ -233,6 +235,7 @@ async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapsh
     joined: true,
     adminRequested: p.admin_requested,
     deptRequested: p.dept_requested || undefined,
+    countInTeam: p.count_in_team !== false,
   }));
   const ids = people.map((p) => p.id);
   const taskRows = lead
@@ -705,6 +708,20 @@ export const removeMemberFn = createServerFn({ method: "POST" })
     await sql`delete from notices where person_id = ${personId} or related_person_id = ${personId}`;
     await sql`delete from conversation_members where user_id = ${personId}`;
     await sql`delete from members where user_id = ${personId} and company_id = ${member.company_id} and role <> 'owner'`;
+    return loadSnapshot(sql, member);
+  });
+
+export const setCountInTeamFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: { personId: string; countInTeam: boolean }) => input)
+  .handler(async ({ context, data }) => {
+    const { sql, member, snap } = await forUser(context.userId);
+    if (!member || !isLead(member.role)) return snap;
+    await sql`alter table members add column if not exists count_in_team boolean not null default true`;
+    await sql`
+      update members set count_in_team = ${data.countInTeam}
+      where user_id = ${data.personId} and company_id = ${member.company_id}
+    `;
     return loadSnapshot(sql, member);
   });
 

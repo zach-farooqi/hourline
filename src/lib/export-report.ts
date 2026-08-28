@@ -223,7 +223,7 @@ export function exportTeamMonth(opts: {
   categories: Category[];
   kind: "csv" | "pdf";
 }) {
-  const logging = opts.people.filter((p) => p.joined);
+  const logging = opts.people.filter((p) => p.joined && p.countInTeam !== false);
   const { days, label } = monthMeta(opts.date);
   const perDay = days.map((iso) =>
     logging.reduce(

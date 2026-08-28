@@ -39,10 +39,12 @@ export function TeamScreen() {
   const invites = useDesignStore((s) => s.invites);
   const promoteAdmin = useDesignStore((s) => s.promoteAdmin);
   const removeMember = useDesignStore((s) => s.removeMember);
+  const setCountInTeam = useDesignStore((s) => s.setCountInTeam);
   const date = useDesignStore((s) => s.date);
   const setDate = useDesignStore((s) => s.setDate);
   const companyName = useDesignStore((s) => s.companyName);
   const logging = people.filter((p) => p.joined);
+  const counted = logging.filter((p) => p.countInTeam !== false);
   const clock = nowHm();
   const nowMin = parseHm(clock);
   const today = todayIso();
@@ -67,7 +69,7 @@ export function TeamScreen() {
   }
 
   function companyDay(iso: string): DayTotals {
-    return logging.reduce((acc, p) => addTotals(acc, personDay(p.id, iso)), emptyTotals());
+    return counted.reduce((acc, p) => addTotals(acc, personDay(p.id, iso)), emptyTotals());
   }
 
   const perDay = days.map((iso) => ({ iso, totals: companyDay(iso) }));
@@ -116,6 +118,7 @@ export function TeamScreen() {
 
   const byDept = new Map<string, { productive: number; people: number }>();
   for (const row of personHours) {
+    if (row.person.countInTeam === false) continue;
     const cur = byDept.get(row.person.department) ?? { productive: 0, people: 0 };
     cur.productive += row.totals.productiveMin;
     cur.people += 1;
@@ -150,8 +153,8 @@ export function TeamScreen() {
       </header>
 
       <p className="max-w-2xl text-sm leading-relaxed text-muted">
-        Company hours for the month, then each week, then the selected day. Tap a person for their
-        full ledger. Hours stay private from other employees.
+        Company hours for the month, then each week, then the selected day. Toggle a person
+        off if their buffer (often Owner/Admin) should not inflate team totals.
       </p>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -170,11 +173,12 @@ export function TeamScreen() {
         <LedgerStat
           label="Awake"
           value={formatHm(monthTotals.awakeMin)}
-          hint={`${logging.length} people · ${invites.length} pending`}
+          hint={`${counted.length} in totals · ${logging.length} people`}
         />
       </div>
       <p className="text-sm text-muted">
         Headcount {logging.length}
+        <span className="mx-3">In totals {counted.length}</span>
         <span className="mx-3">Open work {open}</span>
         <span>Done {done}</span>
       </p>
@@ -328,11 +332,16 @@ export function TeamScreen() {
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-medium">By person · {dayLabel}</h2>
-        <p className="text-xs text-muted">Open anyone for their month, week, and day tracker.</p>
+        <p className="text-xs text-muted">
+          Open a name for their tracker. Team hours toggle includes them in the charts above.
+        </p>
         {personHours.map(({ person, totals, open: o, done: d }) => (
           <div
             key={person.id}
-            className="flex min-h-14 items-center gap-3 rounded-2xl bg-surface px-3 py-3 shadow-[0_0_0_1px_rgba(236,234,228,0.08)]"
+            className={cn(
+              "flex min-h-14 items-center gap-3 rounded-2xl bg-surface px-3 py-3 shadow-[0_0_0_1px_rgba(236,234,228,0.08)]",
+              person.countInTeam === false ? "opacity-60" : "",
+            )}
           >
             <button
               type="button"
@@ -384,6 +393,19 @@ export function TeamScreen() {
                 </button>
               </div>
             )}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={person.countInTeam !== false}
+              aria-label={`Count ${person.name} in team hours`}
+              className={cn(
+                "h-10 shrink-0 rounded-full px-3 text-sm",
+                person.countInTeam === false ? "bg-surface-2 text-muted" : "bg-work/20 text-fg",
+              )}
+              onClick={() => setCountInTeam(person.id, person.countInTeam === false)}
+            >
+              {person.countInTeam === false ? "Hours off" : "Hours on"}
+            </button>
           </div>
         ))}
         {invites.map((inv) => (

@@ -13,6 +13,7 @@ export type Person = {
   joined: boolean;
   adminRequested?: boolean;
   deptRequested?: string;
+  countInTeam?: boolean;
 };
 
 export type Category = {
