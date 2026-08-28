@@ -335,7 +335,7 @@ export function TeamScreen() {
             className="flex min-h-14 items-center gap-3 rounded-2xl bg-surface px-3 py-3 text-left shadow-[0_0_0_1px_rgba(236,234,228,0.08)]"
             onClick={() => setDrill(person.id)}
           >
-            <Avatar initials={person.initials} tone={person.tone} photoUrl={person.photoUrl} />
+            <Avatar initials={person.initials} tone={person.tone} />
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-2">
                 <span className="truncate font-medium">{person.name}</span>

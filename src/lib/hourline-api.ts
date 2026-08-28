@@ -214,7 +214,8 @@ async function ensureDepartments(sql: Sql, companyId: string) {
 async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapshot> {
   const lead = isLead(member.role);
   const peopleRows = await sql<MemberRow>`
-    select * from members where company_id = ${member.company_id} order by name
+    select user_id, company_id, email, name, role, department, initials, tone, admin_requested, dept_requested
+    from members where company_id = ${member.company_id} order by name
   `;
   const people: Person[] = peopleRows.map((p) => ({
     id: p.user_id,
@@ -227,7 +228,6 @@ async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapsh
     joined: true,
     adminRequested: p.admin_requested,
     deptRequested: p.dept_requested || undefined,
-    photoUrl: p.photo_url ?? undefined,
   }));
   const ids = people.map((p) => p.id);
   const taskRows = lead
@@ -273,38 +273,6 @@ async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapsh
         select id, person_id, title, department, notes, due, state, group_id, target_label
         from assignments where person_id = ${member.user_id}
       `;
-  const myConvos = await sql<{ id: string; kind: string; title: string }>`
-    select c.id, c.kind, c.title from conversations c
-    join conversation_members cm on cm.conversation_id = c.id
-    where cm.user_id = ${member.user_id}
-  `;
-  const convoIds = myConvos.map((c) => c.id);
-  const memberRows = convoIds.length
-    ? await sql<{ conversation_id: string; user_id: string }>`
-        select conversation_id, user_id from conversation_members
-        where conversation_id in (select conversation_id from conversation_members where user_id = ${member.user_id})
-      `
-    : [];
-  const byConvo = new Map<string, string[]>();
-  for (const row of memberRows) {
-    const list = byConvo.get(row.conversation_id) ?? [];
-    list.push(row.user_id);
-    byConvo.set(row.conversation_id, list);
-  }
-  const conversations: Conversation[] = myConvos.map((c) => ({
-    id: c.id,
-    kind: c.kind as Conversation["kind"],
-    title: c.title,
-    memberIds: byConvo.get(c.id) ?? [member.user_id],
-  }));
-  const msgRows = convoIds.length
-    ? await sql<{ id: string; conversation_id: string; sender_id: string; body: string; at: string }>`
-        select id, conversation_id, sender_id, body, to_char(at, 'HH24:MI') as at
-        from messages
-        where conversation_id in (select conversation_id from conversation_members where user_id = ${member.user_id})
-        order by at
-      `
-    : [];
   const noticeRows = await sql<{
     id: string;
     person_id: string;
@@ -360,13 +328,7 @@ async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapsh
       groupId: a.group_id ?? undefined,
       targetLabel: a.target_label ?? undefined,
     })),
-    messages: msgRows.map((m) => ({
-      id: m.id,
-      conversationId: m.conversation_id,
-      senderId: m.sender_id,
-      body: m.body,
-      at: m.at,
-    })),
+    messages: [],
     notices: noticeRows.map((n) => ({
       id: n.id,
       personId: n.person_id,
@@ -377,7 +339,7 @@ async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapsh
       kind: n.kind,
       relatedPersonId: n.related_person_id ?? undefined,
     })),
-    conversations,
+    conversations: [],
     departments,
   };
 }
@@ -715,7 +677,6 @@ export const updateProfileFn = createServerFn({ method: "POST" })
     const { sql, member, snap } = await forUser(context.userId);
     if (!member) return snap;
     const name = data.name.trim() || member.name;
-    const photo = data.photoUrl === undefined ? member.photo_url : data.photoUrl;
     let department = member.department;
     let deptRequested = member.dept_requested ?? null;
     if (isLead(member.role) && data.department) {
@@ -746,7 +707,7 @@ export const updateProfileFn = createServerFn({ method: "POST" })
     await sql`
       update members
       set name = ${name}, department = ${department}, initials = ${initialsOf(name)},
-          photo_url = ${photo}, dept_requested = ${deptRequested}
+          photo_url = ${null}, dept_requested = ${deptRequested}
       where user_id = ${member.user_id}
     `;
     return loadSnapshot(sql, member);

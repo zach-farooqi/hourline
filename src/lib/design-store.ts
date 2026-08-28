@@ -373,7 +373,6 @@ export const useDesignStore = create<DesignState>((set, get) => ({
               department: isLead ? (nextDept ?? p.department) : p.department,
               deptRequested:
                 !isLead && nextDept && nextDept !== p.department ? nextDept : isLead ? undefined : p.deptRequested,
-              photoUrl: input.photoUrl === undefined ? p.photoUrl : input.photoUrl ?? undefined,
               initials: (input.name.trim() || p.name)
                 .split(/\s+/)
                 .map((w) => w[0])
