@@ -5,7 +5,6 @@ import { TrackerScreen } from "@/components/tracker-screen";
 import { DashboardScreen } from "@/components/dashboard-screen";
 import { InboxScreen } from "@/components/inbox-screen";
 import { TeamScreen } from "@/components/team-screen";
-import { ChatScreen } from "@/components/chat-screen";
 import { ProfileScreen } from "@/components/profile-screen";
 import { AssignDialog } from "@/components/assign-dialog";
 import { InviteDialog } from "@/components/invite-dialog";
@@ -25,7 +24,6 @@ const PRIMARY: { id: AppTab; label: string }[] = [
 const MORE: { id: AppTab; label: string; ceoOnly?: boolean }[] = [
   { id: "team", label: "Team", ceoOnly: true },
   { id: "inbox", label: "Inbox" },
-  { id: "chat", label: "Chat" },
 ];
 
 export function AppShell() {
@@ -51,6 +49,10 @@ export function AppShell() {
   useEffect(() => {
     if (user) void hydrate();
   }, [user, hydrate]);
+
+  useEffect(() => {
+    if (tab === "chat") setTab("dashboard");
+  }, [tab, setTab]);
 
   useEffect(() => {
     if (!isPending) {
@@ -210,7 +212,6 @@ export function AppShell() {
                 initials={person?.initials ?? "?"}
                 tone={person?.tone ?? "#4e8d88"}
                 size="sm"
-                photoUrl={person?.photoUrl || user.profileImageUrl}
               />
             </button>
           </div>
@@ -240,7 +241,6 @@ export function AppShell() {
         {tab === "dashboard" ? <DashboardScreen personId={trackerId} /> : null}
         {tab === "inbox" ? <InboxScreen /> : null}
         {tab === "team" && isLead ? <TeamScreen /> : null}
-        {tab === "chat" ? <ChatScreen /> : null}
         {tab === "profile" ? <ProfileScreen /> : null}
       </main>
 
