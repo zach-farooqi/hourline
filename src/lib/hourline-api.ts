@@ -384,6 +384,37 @@ export const saveTaskFn = createServerFn({ method: "POST" })
         notes = excluded.notes,
         date = excluded.date
     `;
+    if (task.end) {
+      const linked = (
+        await sql<{ assignment_id: string | null; title: string | null }>`
+          select t.assignment_id, a.title
+          from tasks t
+          left join assignments a on a.id = t.assignment_id
+          where t.id = ${task.id}
+        `
+      )[0];
+      if (linked?.assignment_id) {
+        const prior = (
+          await sql<{ state: string }>`select state from assignments where id = ${linked.assignment_id}`
+        )[0];
+        if (prior && prior.state !== "done") {
+          await sql`update assignments set state = 'done' where id = ${linked.assignment_id}`;
+          const leads = await sql<{ user_id: string }>`
+            select user_id from members where company_id = ${member.company_id} and role in ('owner','admin')
+          `;
+          for (const lead of leads) {
+            await sql`
+              insert into notices (id, person_id, title, body, kind)
+              values (
+                ${nid()}, ${lead.user_id},
+                ${`${member.name} completed ${linked.title ?? task.name}`},
+                ${"End time written on their tracker."}, ${"info"}
+              )
+            `;
+          }
+        }
+      }
+    }
     return loadSnapshot(sql, member);
   });
 
