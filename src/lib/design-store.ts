@@ -31,6 +31,7 @@ import {
   inviteEmployeeFn,
   markNoticesReadFn,
   promoteAdminFn,
+  removeMemberFn,
   renameDepartmentFn,
   requestAdminFn,
   saveTaskFn,
@@ -96,6 +97,7 @@ type DesignState = {
   renameStatus: (id: string, name: string) => string | null;
   deleteStatus: (id: string) => void;
   promoteAdmin: (personId: string, role?: "employee" | "admin") => void;
+  removeMember: (personId: string) => void;
   requestAdmin: () => void;
   decideAdmin: (personId: string, approve: boolean) => void;
   decideDepartment: (personId: string, approve: boolean) => void;
@@ -306,6 +308,9 @@ export const useDesignStore = create<DesignState>((set, get) => ({
   },
   promoteAdmin: (personId, role = "admin") => {
     void promoteAdminFn({ data: { personId, role } }).then((snap) => get().applySnap(snap));
+  },
+  removeMember: (personId) => {
+    void removeMemberFn({ data: personId }).then((snap) => get().applySnap(snap));
   },
   requestAdmin: () => {
     void requestAdminFn().then((snap) => get().applySnap(snap));

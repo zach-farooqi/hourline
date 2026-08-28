@@ -38,6 +38,7 @@ export function TeamScreen() {
   const setInviteOpen = useDesignStore((s) => s.setInviteOpen);
   const invites = useDesignStore((s) => s.invites);
   const promoteAdmin = useDesignStore((s) => s.promoteAdmin);
+  const removeMember = useDesignStore((s) => s.removeMember);
   const date = useDesignStore((s) => s.date);
   const setDate = useDesignStore((s) => s.setDate);
   const companyName = useDesignStore((s) => s.companyName);
@@ -351,18 +352,37 @@ export function TeamScreen() {
                 </span>
               </span>
             </button>
-            {person.role === "owner" ? null : (
-              <select
-                value={person.role === "admin" ? "admin" : "employee"}
-                aria-label={`Access for ${person.name}`}
-                className="h-10 shrink-0 rounded-full bg-surface-2 px-3 text-sm"
-                onChange={(e) =>
-                  promoteAdmin(person.id, e.target.value === "admin" ? "admin" : "employee")
-                }
-              >
-                <option value="employee">Employee</option>
-                <option value="admin">Admin</option>
-              </select>
+            {person.role === "owner" ? (
+              <Chip>Owner · locked</Chip>
+            ) : (
+              <div className="flex shrink-0 items-center gap-2">
+                <select
+                  value={person.role === "admin" ? "admin" : "employee"}
+                  aria-label={`Access for ${person.name}`}
+                  className="h-10 rounded-full bg-surface-2 px-3 text-sm"
+                  onChange={(e) =>
+                    promoteAdmin(person.id, e.target.value === "admin" ? "admin" : "employee")
+                  }
+                >
+                  <option value="employee">Employee</option>
+                  <option value="admin">Admin</option>
+                </select>
+                <button
+                  type="button"
+                  className="h-10 px-3 text-sm text-muted hover:text-fg"
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        `Remove ${person.name} from Pryd? Their hours stay off the team. You can invite this email again later.`,
+                      )
+                    ) {
+                      removeMember(person.id);
+                    }
+                  }}
+                >
+                  Remove
+                </button>
+              </div>
             )}
           </div>
         ))}

@@ -688,6 +688,26 @@ export const promoteAdminFn = createServerFn({ method: "POST" })
     return loadSnapshot(sql, member);
   });
 
+export const removeMemberFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((personId: string) => personId)
+  .handler(async ({ context, data: personId }) => {
+    const { sql, member, snap } = await forUser(context.userId);
+    if (!member || !isLead(member.role)) return snap;
+    if (personId === member.user_id) return snap;
+    const target = (
+      await sql<MemberRow>`select * from members where user_id = ${personId} and company_id = ${member.company_id}`
+    )[0];
+    if (!target || target.role === "owner") return snap;
+    await sql`delete from tasks where person_id = ${personId}`;
+    await sql`delete from day_bounds where person_id = ${personId}`;
+    await sql`delete from assignments where person_id = ${personId}`;
+    await sql`delete from notices where person_id = ${personId} or related_person_id = ${personId}`;
+    await sql`delete from conversation_members where user_id = ${personId}`;
+    await sql`delete from members where user_id = ${personId} and company_id = ${member.company_id} and role <> 'owner'`;
+    return loadSnapshot(sql, member);
+  });
+
 export const updateProfileFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: { name: string; department?: string; photoUrl?: string | null }) => input)
