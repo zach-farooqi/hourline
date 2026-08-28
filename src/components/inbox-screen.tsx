@@ -20,7 +20,14 @@ export function InboxScreen() {
   const canApprove = viewer?.role === "owner" || viewer?.role === "admin";
   const mine = assignments.filter((a) => a.personId === me && a.state !== "done");
   const teamFeed = isLead ? assignments.filter((a) => a.state !== "done") : [];
-  const ACCESS = new Set(["admin_request", "admin_decision", "dept_request", "dept_decision"]);
+  const ACCESS = new Set([
+    "admin_request",
+    "admin_decision",
+    "dept_request",
+    "dept_decision",
+    "assignment_start",
+    "assignment_done",
+  ]);
   const activity = notices.filter((n) => n.personId === me && n.kind && ACCESS.has(n.kind));
   const unread = activity.filter((n) => !n.read).length;
 
@@ -34,7 +41,7 @@ export function InboxScreen() {
         <div>
           <h1 className="font-display text-3xl font-medium tracking-tight">Inbox</h1>
           <p className="text-sm text-muted">
-            Assignments stay under the lists below. Inbox number is access requests only.
+            Open work, Start / End from the team, and access requests. Refresh to pull new items.
           </p>
         </div>
         {isLead ? <Button onClick={() => setAssignOpen(true)}>Assign</Button> : null}
@@ -54,7 +61,8 @@ export function InboxScreen() {
               n.kind === "dept_request" &&
               n.relatedPersonId &&
               people.find((p) => p.id === n.relatedPersonId)?.deptRequested;
-            const canOpenTracker = false;
+            const canOpenTracker =
+              (n.kind === "assignment_start" || n.kind === "assignment_done") && n.relatedPersonId;
             return (
               <article
                 key={n.id}

@@ -75,6 +75,27 @@ function isLead(role: Person["role"]) {
   return role === "owner" || role === "admin";
 }
 
+async function notifyLeadsExcept(
+  sql: Sql,
+  companyId: string,
+  exceptUserId: string,
+  title: string,
+  body: string,
+  kind: "assignment_start" | "assignment_done",
+  relatedPersonId: string,
+) {
+  const leads = await sql<{ user_id: string }>`
+    select user_id from members where company_id = ${companyId} and role in ('owner','admin')
+  `;
+  for (const lead of leads) {
+    if (lead.user_id === exceptUserId) continue;
+    await sql`
+      insert into notices (id, person_id, title, body, kind, related_person_id)
+      values (${nid()}, ${lead.user_id}, ${title}, ${body}, ${kind}, ${relatedPersonId})
+    `;
+  }
+}
+
 async function authUser(sql: Sql, userId: string) {
   const rows = await sql<{ id: string; name: string; email: string; image: string | null }>`
     select id, name, email, image from "user" where id = ${userId}
@@ -217,7 +238,7 @@ async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapsh
   await sql`
     delete from notices
     where person_id in (select user_id from members where company_id = ${member.company_id})
-      and (kind is null or kind not in ('admin_request', 'admin_decision', 'dept_request', 'dept_decision'))
+      and (kind is null or kind not in ('admin_request', 'admin_decision', 'dept_request', 'dept_decision', 'assignment_start', 'assignment_done'))
   `;
   const lead = isLead(member.role);
   const peopleRows = await sql<MemberRow>`
@@ -294,7 +315,7 @@ async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapsh
     select id, person_id, title, body, to_char(at, 'HH24:MI') as at, read, kind, related_person_id
     from notices
     where person_id = ${member.user_id}
-      and kind in ('admin_request', 'admin_decision', 'dept_request', 'dept_decision')
+      and kind in ('admin_request', 'admin_decision', 'dept_request', 'dept_decision', 'assignment_start', 'assignment_done')
     order by at desc
   `;
   const inviteRows = lead
@@ -372,7 +393,7 @@ export const bootstrapHourline = createServerFn({ method: "POST" })
       delete from notices
       where person_id = ${member.user_id}
         and read = true
-        and kind in ('admin_decision', 'dept_decision')
+        and kind in ('admin_decision', 'dept_decision', 'assignment_start', 'assignment_done')
     `;
     return loadSnapshot(sql, member);
   });
@@ -418,6 +439,15 @@ export const saveTaskFn = createServerFn({ method: "POST" })
         )[0];
         if (prior && prior.state !== "done") {
           await sql`update assignments set state = 'done' where id = ${linked.assignment_id}`;
+          await notifyLeadsExcept(
+            sql,
+            member.company_id,
+            member.user_id,
+            `${member.name} completed ${linked.title ?? task.name}`,
+            "Ended on their tracker.",
+            "assignment_done",
+            task.personId,
+          );
         }
       }
     }
@@ -580,6 +610,15 @@ export const startAssignmentFn = createServerFn({ method: "POST" })
       insert into tasks (id, person_id, date, name, category_id, status_id, start_hm, end_hm, notes, assignment_id)
       values (${nid()}, ${member.user_id}, ${data.date}, ${asg.title}, ${workCat?.id ?? ""}, ${prog}, ${data.start}, ${null}, ${asg.notes}, ${asg.id})
     `;
+    await notifyLeadsExcept(
+      sql,
+      member.company_id,
+      member.user_id,
+      `${member.name} started ${asg.title}`,
+      "Start = now on their tracker. Tap to open.",
+      "assignment_start",
+      member.user_id,
+    );
     return loadSnapshot(sql, member);
   });
 
@@ -601,6 +640,15 @@ export const completeAssignmentFn = createServerFn({ method: "POST" })
       update tasks set end_hm = ${data.end}, status_id = ${done}
       where assignment_id = ${asg.id} and end_hm is null
     `;
+    await notifyLeadsExcept(
+      sql,
+      member.company_id,
+      member.user_id,
+      `${member.name} completed ${asg.title}`,
+      "Ended on their tracker. Tap to open.",
+      "assignment_done",
+      member.user_id,
+    );
     return loadSnapshot(sql, member);
   });
 

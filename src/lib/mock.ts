@@ -76,7 +76,7 @@ export type Notice = {
   body: string;
   at: string;
   read: boolean;
-  kind?: "info" | "admin_request" | "admin_decision" | "dept_request" | "dept_decision";
+  kind?: "info" | "admin_request" | "admin_decision" | "dept_request" | "dept_decision" | "assignment_start" | "assignment_done";
   relatedPersonId?: string;
 };
 

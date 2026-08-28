@@ -70,7 +70,9 @@ export function AppShell() {
       (n.kind === "admin_request" ||
         n.kind === "dept_request" ||
         n.kind === "admin_decision" ||
-        n.kind === "dept_decision"),
+        n.kind === "dept_decision" ||
+        n.kind === "assignment_start" ||
+        n.kind === "assignment_done"),
   ).length;
   const openMine = assignments.filter((a) => a.personId === meId && a.state === "open").length;
   const inboxCount = unread + openMine;
