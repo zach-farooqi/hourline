@@ -37,6 +37,7 @@ export function AppShell() {
   const drillPersonId = useDesignStore((s) => s.drillPersonId);
   const setDrill = useDesignStore((s) => s.setDrill);
   const notices = useDesignStore((s) => s.notices);
+  const assignments = useDesignStore((s) => s.assignments);
   const people = useDesignStore((s) => s.people);
   const date = useDesignStore((s) => s.date);
   const setDate = useDesignStore((s) => s.setDate);
@@ -71,6 +72,8 @@ export function AppShell() {
         n.kind === "admin_decision" ||
         n.kind === "dept_decision"),
   ).length;
+  const openMine = assignments.filter((a) => a.personId === meId && a.state === "open").length;
+  const inboxCount = unread + openMine;
   const extra = MORE.filter((t) => !t.ceoOnly || isLead);
   const trackerId = isLead && drillPersonId ? drillPersonId : meId;
   const [year, month] = (date || "2026-08-25").split("-").map(Number);
@@ -154,9 +157,9 @@ export function AppShell() {
               )}
             >
               {t.label}
-              {t.id === "inbox" && unread > 0 ? (
+              {t.id === "inbox" && inboxCount > 0 ? (
                 <span className="grid min-w-5 h-5 place-items-center rounded-full bg-work px-1 text-[10px] font-medium text-white">
-                  {unread > 9 ? "9+" : unread}
+                  {inboxCount > 9 ? "9+" : inboxCount}
                 </span>
               ) : null}
             </button>
@@ -259,9 +262,9 @@ export function AppShell() {
                   )}
                 >
                   {t.label}
-                  {t.id === "inbox" && unread > 0 ? (
+                  {t.id === "inbox" && inboxCount > 0 ? (
                     <span className="mt-0.5 grid min-w-4 h-4 place-items-center rounded-full bg-work px-1 text-[9px] text-white">
-                      {unread > 9 ? "9+" : unread}
+                      {inboxCount > 9 ? "9+" : inboxCount}
                     </span>
                   ) : null}
                 </button>
