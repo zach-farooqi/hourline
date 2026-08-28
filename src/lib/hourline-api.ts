@@ -236,6 +236,13 @@ async function ensureDepartments(sql: Sql, companyId: string) {
 
 async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapshot> {
   await sql`alter table members add column if not exists count_in_team boolean not null default true`;
+  await sql`alter table tasks add column if not exists kind text`;
+  for (const def of DEFAULT_CATEGORIES) {
+    await sql`
+      update categories set kind = ${def.kind}
+      where company_id = ${member.company_id} and name = ${def.name}
+    `;
+  }
   await sql`
     delete from notices
     where person_id in (select user_id from members where company_id = ${member.company_id})
@@ -272,6 +279,7 @@ async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapsh
         end_hm: string | null;
         notes: string;
         assignment_id: string | null;
+        kind: string | null;
       }>`select * from tasks where person_id in (select user_id from members where company_id = ${member.company_id})`
     : await sql<{
         id: string;
@@ -284,6 +292,7 @@ async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapsh
         end_hm: string | null;
         notes: string;
         assignment_id: string | null;
+        kind: string | null;
       }>`select * from tasks where person_id = ${member.user_id}`;
   const boundRows = lead
     ? await sql<{ person_id: string; date: string; wake: string | null; sleep: string | null }>`
@@ -337,6 +346,7 @@ async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapsh
       name: t.name,
       categoryId: t.category_id,
       statusId: t.status_id,
+      kind: t.kind === "personal" || t.kind === "break" || t.kind === "work" ? t.kind : undefined,
       start: t.start_hm,
       end: t.end_hm,
       notes: t.notes,
@@ -410,11 +420,13 @@ export const saveTaskFn = createServerFn({ method: "POST" })
       (r) => r.user_id,
     );
     if (!ids.includes(task.personId)) return snap;
+    const taskKind =
+      task.kind === "work" || task.kind === "personal" || task.kind === "break" ? task.kind : null;
     await sql`
-      insert into tasks (id, person_id, date, name, category_id, status_id, start_hm, end_hm, notes, assignment_id)
+      insert into tasks (id, person_id, date, name, category_id, status_id, start_hm, end_hm, notes, assignment_id, kind)
       values (
         ${task.id}, ${task.personId}, ${task.date}, ${task.name}, ${task.categoryId}, ${task.statusId},
-        ${task.start}, ${task.end}, ${task.notes ?? ""}, ${task.assignmentId ?? null}
+        ${task.start}, ${task.end}, ${task.notes ?? ""}, ${task.assignmentId ?? null}, ${taskKind}
       )
       on conflict (id) do update set
         name = excluded.name,
@@ -423,7 +435,8 @@ export const saveTaskFn = createServerFn({ method: "POST" })
         start_hm = excluded.start_hm,
         end_hm = excluded.end_hm,
         notes = excluded.notes,
-        date = excluded.date
+        date = excluded.date,
+        kind = excluded.kind
     `;
     if (task.end) {
       const linked = (

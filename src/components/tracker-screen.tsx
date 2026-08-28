@@ -4,7 +4,7 @@ import { LedgerStat, LoggedGantt, engineTasks } from "@/components/day-map";
 import { Button, Chip } from "@/components/ui";
 import { CategoryMenu, MenuOpenScope, StatusMenu } from "@/components/category-menu";
 import { computeDayTotals, parseHm, spanForTask } from "@/lib/hour-math";
-import { kindTone, type Task } from "@/lib/mock";
+import { kindTone, type CategoryKind, type Task } from "@/lib/mock";
 import { useDesignStore } from "@/lib/design-store";
 import { cn, formatClock, formatHm, nowHm, todayIso } from "@/lib/utils";
 
@@ -323,7 +323,6 @@ function TaskSheet({
 }) {
   const deleteTask = useDesignStore((s) => s.deleteTask);
   const addCategory = useDesignStore((s) => s.addCategory);
-  const setCategoryKind = useDesignStore((s) => s.setCategoryKind);
   const renameCategory = useDesignStore((s) => s.renameCategory);
   const deleteCategory = useDesignStore((s) => s.deleteCategory);
   const addStatus = useDesignStore((s) => s.addStatus);
@@ -366,12 +365,49 @@ function TaskSheet({
             <CategoryMenu
               value={draft.categoryId}
               items={categories}
-              onChange={(id) => setDraft({ ...draft, categoryId: id })}
+              onChange={(id) => {
+                const cat = categories.find((c) => c.id === id);
+                setDraft({
+                  ...draft,
+                  categoryId: id,
+                  kind: cat?.kind === "personal" || cat?.kind === "break" ? cat.kind : "work",
+                });
+              }}
               onAdd={addCategory}
               onRename={renameCategory}
               onDelete={deleteCategory}
-              onSetKind={setCategoryKind}
             />
+            {(() => {
+              const shown: CategoryKind =
+                draft.kind === "personal" || draft.kind === "break" || draft.kind === "work"
+                  ? draft.kind
+                  : categories.find((c) => c.id === draft.categoryId)?.kind === "personal" ||
+                      categories.find((c) => c.id === draft.categoryId)?.kind === "break"
+                    ? (categories.find((c) => c.id === draft.categoryId)?.kind as CategoryKind)
+                    : "work";
+              return (
+                <div>
+                  <p className="mb-1.5 text-[11px] text-muted">
+                    Type for this task · <span className="capitalize text-fg">{shown}</span>
+                  </p>
+                  <div className="flex gap-1">
+                    {(["work", "personal", "break"] as const).map((k) => (
+                      <button
+                        key={k}
+                        type="button"
+                        onClick={() => setDraft({ ...draft, kind: k })}
+                        className={cn(
+                          "h-9 flex-1 rounded-md text-[11px] capitalize",
+                          shown === k ? "bg-accent text-accent-fg" : "bg-surface-2 text-muted",
+                        )}
+                      >
+                        {k}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
             <StatusMenu
               value={draft.statusId}
               items={statuses}

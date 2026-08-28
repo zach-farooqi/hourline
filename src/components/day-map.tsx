@@ -13,7 +13,7 @@ export function engineTasks(
   categories: Category[],
 ): DayTask[] {
   return tasks.map((task) => ({
-    categoryKind: categories.find((c) => c.id === task.categoryId)?.kind ?? "work",
+    categoryKind: task.kind ?? categories.find((c) => c.id === task.categoryId)?.kind ?? "work",
     status: "",
     start: task.start,
     end: task.end,

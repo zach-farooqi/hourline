@@ -239,7 +239,6 @@ export function CategoryMenu({
   onAdd,
   onRename,
   onDelete,
-  onSetKind,
 }: {
   value: string;
   items: Category[];
@@ -247,10 +246,8 @@ export function CategoryMenu({
   onAdd: (name: string, kind: CategoryKind) => string | null;
   onRename: (id: string, name: string) => string | null;
   onDelete: (id: string) => void;
-  onSetKind?: (id: string, kind: CategoryKind) => void;
 }) {
   const [kind, setKind] = useState<CategoryKind>("personal");
-  const selected = items.find((c) => c.id === value);
   return (
     <div>
       <ScrollMenu
@@ -292,28 +289,6 @@ export function CategoryMenu({
           </div>
         }
       />
-      {selected && onSetKind ? (
-        <div className="mt-2">
-          <p className="mb-1.5 text-[11px] text-muted">
-            Type · <span className="capitalize text-fg">{selected.kind}</span>
-          </p>
-          <div className="flex gap-1">
-            {(["work", "personal", "break"] as const).map((k) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => onSetKind(selected.id, k)}
-                className={cn(
-                  "h-9 flex-1 rounded-md text-[11px] capitalize",
-                  selected.kind === k ? "bg-accent text-accent-fg" : "bg-surface-2 text-muted",
-                )}
-              >
-                {k}
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

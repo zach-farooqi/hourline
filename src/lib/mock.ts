@@ -36,6 +36,7 @@ export type Task = {
   name: string;
   categoryId: string;
   statusId: string;
+  kind?: CategoryKind;
   start: string | null;
   end: string | null;
   notes: string;
