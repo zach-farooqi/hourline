@@ -141,7 +141,8 @@ async function joinFromInvite(
   image: string | null,
   invite: { id: string; company_id: string; name: string; department: string },
 ) {
-  const display = name || invite.name || email.split("@")[0];
+  const invited = invite.name.trim();
+  const display = invited || name.trim() || email.split("@")[0];
   const count = await sql<{ n: number }>`select count(*)::int as n from members where company_id = ${invite.company_id}`;
   const tone = TONES[(count[0]?.n ?? 0) % TONES.length];
   await sql`
@@ -513,12 +514,27 @@ export const inviteEmployeeFn = createServerFn({ method: "POST" })
       select count(*)::int as n from invites where company_id = ${member.company_id} and lower(email) = ${email}
     `;
     if ((exists[0]?.n ?? 0) > 0) {
+      const label = data.name.trim();
+      if (label) {
+        await sql`
+          update members
+          set name = ${label}, initials = ${initialsOf(label)}
+          where company_id = ${member.company_id} and lower(email) = ${email}
+        `;
+        const next = await loadSnapshot(sql, member);
+        return { ...next, lastMail: { sent: false, reason: "name-updated", email } };
+      }
       return { ...snap, lastMail: { sent: false, reason: "already-member", email } };
     }
     if ((pending[0]?.n ?? 0) === 0) {
       await sql`
         insert into invites (id, company_id, email, name, department, invited_by)
         values (${nid()}, ${member.company_id}, ${email}, ${data.name.trim() || email.split("@")[0]}, ${data.department}, ${member.user_id})
+      `;
+    } else if (data.name.trim()) {
+      await sql`
+        update invites set name = ${data.name.trim()}, department = ${data.department}
+        where company_id = ${member.company_id} and lower(email) = ${email}
       `;
     }
     const mail = inviteEmail({

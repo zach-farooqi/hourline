@@ -335,6 +335,9 @@ export const useDesignStore = create<DesignState>((set, get) => ({
     if (snap.lastMail?.reason === "already-member") {
       return "That person already joined Pryd.";
     }
+    if (snap.lastMail?.reason === "name-updated") {
+      return "They already joined. Display name on their profile is updated.";
+    }
     if (snap.lastMail && !snap.lastMail.sent) {
       if (snap.lastMail.reason === "no-key") {
         return "Invite is saved on Team, but email is not connected yet. Copy the join link below and send it yourself.";
