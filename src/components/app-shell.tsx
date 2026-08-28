@@ -221,6 +221,34 @@ export function AppShell() {
             </button>
           </div>
         </div>
+        {ledger ? (
+          <div className="mx-auto flex max-w-[1180px] gap-2 px-4 pb-2.5 sm:hidden sm:px-8">
+            <select
+              value={month}
+              onChange={(e) =>
+                setDate(`${year}-${String(e.target.value).padStart(2, "0")}-01`)
+              }
+              className="h-11 min-h-11 flex-1 rounded-full bg-surface px-3 text-sm"
+              aria-label="Month"
+            >
+              {Array.from({ length: 12 }, (_, i) => (
+                <option key={`m-${i + 1}`} value={i + 1}>
+                  {new Date(2000, i, 1).toLocaleDateString("en-US", { month: "long" })}
+                </option>
+              ))}
+            </select>
+            <select
+              value={year}
+              onChange={(e) => setDate(`${e.target.value}-${String(month).padStart(2, "0")}-01`)}
+              className="h-11 min-h-11 w-[5.5rem] rounded-full bg-surface px-3 text-sm"
+              aria-label="Year"
+            >
+              {[2025, 2026, 2027].map((yr) => (
+                <option key={`y-${yr}`}>{yr}</option>
+              ))}
+            </select>
+          </div>
+        ) : null}
       </div>
 
       {drillPersonId && isLead && (tab === "today" || tab === "dashboard") ? (
