@@ -38,6 +38,7 @@ import {
   sendMessageFn,
   setBoundFn,
   setCategoryKindFn,
+  renameCategoryFn,
   setCountInTeamFn,
   startAssignmentFn,
   updateProfileFn,
@@ -287,10 +288,23 @@ export const useDesignStore = create<DesignState>((set, get) => ({
     });
     void setCategoryKindFn({ data: { id, kind } }).then((snap) => get().applySnap(snap));
   },
-  renameCategory: (_id, name) => {
+  renameCategory: (id, name) => {
     const trimmed = name.trim();
     if (!trimmed) return "Enter a name.";
-    return "Rename in a later update — add a new category for now.";
+    const cat = get().categories.find((c) => c.id === id);
+    if (!cat || cat.builtin) return "Built-in categories stay as they are.";
+    if (
+      get().categories.some(
+        (c) => c.id !== id && c.name.toLowerCase() === trimmed.toLowerCase(),
+      )
+    ) {
+      return "That name is already used.";
+    }
+    set({
+      categories: get().categories.map((c) => (c.id === id ? { ...c, name: trimmed } : c)),
+    });
+    void renameCategoryFn({ data: { id, name: trimmed } }).then((snap) => get().applySnap(snap));
+    return null;
   },
   deleteCategory: (id) => {
     void deleteCategoryFn({ data: id }).then((snap) => get().applySnap(snap));

@@ -25,6 +25,7 @@ export function ScrollMenu<T extends { id: string; name: string; builtin?: boole
   addLabel = "Add custom",
   renderMeta,
   addExtras,
+  onSetKind,
 }: {
   label: string;
   value: string;
@@ -36,6 +37,7 @@ export function ScrollMenu<T extends { id: string; name: string; builtin?: boole
   addLabel?: string;
   renderMeta?: (item: T) => string | undefined;
   addExtras?: ReactNode;
+  onSetKind?: (id: string, kind: CategoryKind) => void;
 }) {
   const menuKey = useId();
   const ctx = useContext(MenuOpenCtx);
@@ -50,6 +52,7 @@ export function ScrollMenu<T extends { id: string; name: string; builtin?: boole
   const [draft, setDraft] = useState("");
   const [renameId, setRenameId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
+  const [renameKind, setRenameKind] = useState<CategoryKind>("work");
   const [error, setError] = useState<string | null>(null);
   const selected = items.find((i) => i.id === value);
 
@@ -70,9 +73,16 @@ export function ScrollMenu<T extends { id: string; name: string; builtin?: boole
     const err = onRename?.(id, renameDraft);
     if (err) setError(err);
     else {
+      if (onSetKind) onSetKind(id, renameKind);
       setRenameId(null);
       setError(null);
     }
+  }
+
+  function cancelRename() {
+    setRenameId(null);
+    setRenameDraft("");
+    setError(null);
   }
 
   useEffect(() => {
@@ -117,26 +127,52 @@ export function ScrollMenu<T extends { id: string; name: string; builtin?: boole
               )}
             >
               {renameId === item.id ? (
-                <div className="flex min-h-11 w-full items-center gap-1">
-                  <input
-                    autoFocus
-                    value={renameDraft}
-                    onChange={(e) => setRenameDraft(e.target.value)}
-                    className="h-9 min-w-0 flex-1 rounded-md bg-surface px-2 text-sm"
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        submitRename(item.id);
-                      }
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className="h-11 px-2 text-xs"
-                    onClick={() => submitRename(item.id)}
-                  >
-                    Save
-                  </button>
+                <div className="flex w-full flex-col gap-1 py-1">
+                  <div className="flex min-h-11 w-full items-center gap-1">
+                    <input
+                      autoFocus
+                      value={renameDraft}
+                      onChange={(e) => setRenameDraft(e.target.value)}
+                      className="h-9 min-w-0 flex-1 rounded-md bg-surface px-2 text-sm"
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          submitRename(item.id);
+                        }
+                        if (e.key === "Escape") {
+                          e.preventDefault();
+                          cancelRename();
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="h-11 px-2 text-xs"
+                      onClick={() => submitRename(item.id)}
+                    >
+                      Save
+                    </button>
+                    <button type="button" className="h-11 px-2 text-xs text-muted" onClick={cancelRename}>
+                      Cancel
+                    </button>
+                  </div>
+                  {onSetKind ? (
+                    <div className="flex gap-1 pb-1">
+                      {(["work", "personal", "break"] as const).map((k) => (
+                        <button
+                          key={k}
+                          type="button"
+                          onClick={() => setRenameKind(k)}
+                          className={cn(
+                            "h-8 flex-1 rounded-md text-[11px] capitalize",
+                            renameKind === k ? "bg-accent text-accent-fg" : "bg-surface text-muted",
+                          )}
+                        >
+                          {k}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
               ) : (
                 <>
@@ -169,6 +205,10 @@ export function ScrollMenu<T extends { id: string; name: string; builtin?: boole
                         onClick={() => {
                           setRenameId(item.id);
                           setRenameDraft(item.name);
+                          const k = "kind" in item ? (item as { kind?: CategoryKind }).kind : undefined;
+                          setRenameKind(
+                            k === "personal" || k === "break" || k === "work" ? k : "work",
+                          );
                           setError(null);
                         }}
                       >
@@ -203,10 +243,27 @@ export function ScrollMenu<T extends { id: string; name: string; builtin?: boole
                         e.preventDefault();
                         submitAdd();
                       }
+                      if (e.key === "Escape") {
+                        e.preventDefault();
+                        setAdding(false);
+                        setDraft("");
+                        setError(null);
+                      }
                     }}
                   />
                   <button type="button" className="h-11 px-2 text-xs" onClick={submitAdd}>
                     Add
+                  </button>
+                  <button
+                    type="button"
+                    className="h-11 px-2 text-xs text-muted"
+                    onClick={() => {
+                      setAdding(false);
+                      setDraft("");
+                      setError(null);
+                    }}
+                  >
+                    Cancel
                   </button>
                 </div>
                 {addExtras}
@@ -248,6 +305,7 @@ export function CategoryMenu({
   onDelete: (id: string) => void;
 }) {
   const [kind, setKind] = useState<CategoryKind>("personal");
+  const setCategoryKind = useDesignStore((s) => s.setCategoryKind);
   return (
     <div>
       <ScrollMenu
@@ -266,6 +324,7 @@ export function CategoryMenu({
         }}
         onRename={onRename}
         onDelete={onDelete}
+        onSetKind={setCategoryKind}
         addLabel="Add custom"
         renderMeta={(c) => c.kind}
         addExtras={

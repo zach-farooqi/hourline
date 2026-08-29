@@ -911,6 +911,23 @@ export const setCategoryKindFn = createServerFn({ method: "POST" })
       where id = ${data.id}
         and company_id = ${member.company_id}
         and kind not in ('wake', 'sleep')
+        and builtin = false
+    `;
+    return loadSnapshot(sql, member);
+  });
+
+export const renameCategoryFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: { id: string; name: string }) => input)
+  .handler(async ({ context, data }) => {
+    const { sql, member, snap } = await forUser(context.userId);
+    if (!member) return snap;
+    const name = data.name.trim();
+    if (!name) return snap;
+    await sql`
+      update categories
+      set name = ${name}
+      where id = ${data.id} and company_id = ${member.company_id} and builtin = false
     `;
     return loadSnapshot(sql, member);
   });
