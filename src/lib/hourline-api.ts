@@ -237,6 +237,8 @@ async function ensureDepartments(sql: Sql, companyId: string) {
 async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapshot> {
   await sql`alter table members add column if not exists count_in_team boolean not null default true`;
   await sql`alter table tasks add column if not exists kind text`;
+  await sql`alter table tasks add column if not exists edited_by text`;
+  await sql`alter table day_bounds add column if not exists edited_by text`;
   for (const def of DEFAULT_CATEGORIES) {
     await sql`
       update categories set kind = ${def.kind}
@@ -280,6 +282,7 @@ async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapsh
         notes: string;
         assignment_id: string | null;
         kind: string | null;
+        edited_by: string | null;
       }>`select * from tasks where person_id in (select user_id from members where company_id = ${member.company_id})`
     : await sql<{
         id: string;
@@ -293,12 +296,13 @@ async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapsh
         notes: string;
         assignment_id: string | null;
         kind: string | null;
+        edited_by: string | null;
       }>`select * from tasks where person_id = ${member.user_id}`;
   const boundRows = lead
-    ? await sql<{ person_id: string; date: string; wake: string | null; sleep: string | null }>`
+    ? await sql<{ person_id: string; date: string; wake: string | null; sleep: string | null; edited_by: string | null }>`
         select * from day_bounds where person_id in (select user_id from members where company_id = ${member.company_id})
       `
-    : await sql<{ person_id: string; date: string; wake: string | null; sleep: string | null }>`
+    : await sql<{ person_id: string; date: string; wake: string | null; sleep: string | null; edited_by: string | null }>`
         select * from day_bounds where person_id = ${member.user_id}
       `;
   const catRows = await sql<Category>`select id, name, kind, builtin from categories where company_id = ${member.company_id}`;
@@ -351,12 +355,14 @@ async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapsh
       end: t.end_hm,
       notes: t.notes,
       assignmentId: t.assignment_id ?? undefined,
+      editedBy: t.edited_by || undefined,
     })),
     bounds: boundRows.map((b) => ({
       personId: b.person_id,
       date: String(b.date),
       wake: b.wake,
       sleep: b.sleep,
+      editedBy: b.edited_by || undefined,
     })),
     categories: catRows,
     statuses: statusRows,
@@ -422,11 +428,12 @@ export const saveTaskFn = createServerFn({ method: "POST" })
     if (!ids.includes(task.personId)) return snap;
     const taskKind =
       task.kind === "work" || task.kind === "personal" || task.kind === "break" ? task.kind : null;
+    const editedBy = task.personId !== member.user_id ? member.name : null;
     await sql`
-      insert into tasks (id, person_id, date, name, category_id, status_id, start_hm, end_hm, notes, assignment_id, kind)
+      insert into tasks (id, person_id, date, name, category_id, status_id, start_hm, end_hm, notes, assignment_id, kind, edited_by)
       values (
         ${task.id}, ${task.personId}, ${task.date}, ${task.name}, ${task.categoryId}, ${task.statusId},
-        ${task.start}, ${task.end}, ${task.notes ?? ""}, ${task.assignmentId ?? null}, ${taskKind}
+        ${task.start}, ${task.end}, ${task.notes ?? ""}, ${task.assignmentId ?? null}, ${taskKind}, ${editedBy}
       )
       on conflict (id) do update set
         name = excluded.name,
@@ -436,7 +443,8 @@ export const saveTaskFn = createServerFn({ method: "POST" })
         end_hm = excluded.end_hm,
         notes = excluded.notes,
         date = excluded.date,
-        kind = excluded.kind
+        kind = excluded.kind,
+        edited_by = excluded.edited_by
     `;
     if (task.end) {
       const linked = (
@@ -496,10 +504,14 @@ export const setBoundFn = createServerFn({ method: "POST" })
     )[0];
     const wake = data.wake !== undefined ? data.wake : (cur?.wake ?? null);
     const sleep = data.sleep !== undefined ? data.sleep : (cur?.sleep ?? null);
+    const editedBy = data.personId !== member.user_id ? member.name : null;
     await sql`
-      insert into day_bounds (person_id, date, wake, sleep)
-      values (${data.personId}, ${data.date}, ${wake}, ${sleep})
-      on conflict (person_id, date) do update set wake = excluded.wake, sleep = excluded.sleep
+      insert into day_bounds (person_id, date, wake, sleep, edited_by)
+      values (${data.personId}, ${data.date}, ${wake}, ${sleep}, ${editedBy})
+      on conflict (person_id, date) do update set
+        wake = excluded.wake,
+        sleep = excluded.sleep,
+        edited_by = excluded.edited_by
     `;
     if (sleep) {
       const done = `${member.company_id}:done`;

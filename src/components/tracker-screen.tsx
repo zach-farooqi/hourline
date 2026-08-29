@@ -115,18 +115,19 @@ export function TrackerScreen({ personId }: { personId: string }) {
       {viewingOther ? (
         <p className="text-sm text-muted">
           {person?.name}
-          {" · editing as CEO"}
+          {` · editing as ${people.find((p) => p.id === meId)?.role === "owner" ? "CEO" : "Admin"}`}
         </p>
       ) : null}
       <Button variant="secondary" className="sm:hidden" onClick={() => setDate(todayIso())}>
         Today
       </Button>
       {viewingOther && person && person.role !== "owner" ? (
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex flex-wrap items-center gap-2 text-sm">
           <span className="text-muted">Access</span>
           <select
             value={person.role === "admin" ? "admin" : "employee"}
-            className="h-10 rounded-full bg-surface px-3 text-sm"
+            aria-label={`Access for ${person.name}`}
+            className="h-10 min-w-[8.5rem] rounded-full bg-surface-2 px-3 pr-8 text-sm"
             onChange={(e) =>
               promoteAdmin(personId, e.target.value === "admin" ? "admin" : "employee")
             }
@@ -162,6 +163,9 @@ export function TrackerScreen({ personId }: { personId: string }) {
           onClear={() => setBound(personId, date, { sleep: null })}
         />
       </div>
+      {bound?.editedBy ? (
+        <p className="text-xs text-muted">Wake / sleep last edited by {bound.editedBy}</p>
+      ) : null}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <LedgerStat label="Productive" value={formatHm(totals.productiveMin)} tone="work" />
@@ -223,6 +227,11 @@ export function TrackerScreen({ personId }: { personId: string }) {
                     <span className="mt-0.5 block font-medium">{task.name || "Untitled"}</span>
                     {task.notes ? (
                       <span className="mt-0.5 block text-sm text-muted">{task.notes}</span>
+                    ) : null}
+                    {task.editedBy ? (
+                      <span className="mt-0.5 block text-[11px] text-faint">
+                        Edited by {task.editedBy}
+                      </span>
                     ) : null}
                   </button>
                   <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">

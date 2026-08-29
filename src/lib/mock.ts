@@ -41,6 +41,7 @@ export type Task = {
   end: string | null;
   notes: string;
   assignmentId?: string;
+  editedBy?: string;
 };
 
 export type Assignment = {
@@ -86,6 +87,7 @@ export type DayBound = {
   date: string;
   wake: string | null;
   sleep: string | null;
+  editedBy?: string;
 };
 
 export type Invite = {
