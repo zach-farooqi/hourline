@@ -304,7 +304,7 @@ export function CategoryMenu({
   onRename: (id: string, name: string) => string | null;
   onDelete: (id: string) => void;
 }) {
-  const [kind, setKind] = useState<CategoryKind>("personal");
+  const [kind, setKind] = useState<CategoryKind>("work");
   const setCategoryKind = useDesignStore((s) => s.setCategoryKind);
   return (
     <div>

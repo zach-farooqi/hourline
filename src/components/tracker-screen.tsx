@@ -4,7 +4,7 @@ import { LedgerStat, LoggedGantt, engineTasks } from "@/components/day-map";
 import { Button, Chip } from "@/components/ui";
 import { CategoryMenu, MenuOpenScope, StatusMenu } from "@/components/category-menu";
 import { computeDayTotals, parseHm, spanForTask } from "@/lib/hour-math";
-import { kindTone, type CategoryKind, type Task } from "@/lib/mock";
+import { taskTone, type CategoryKind, type Task } from "@/lib/mock";
 import { useDesignStore } from "@/lib/design-store";
 import { cn, formatClock, formatHm, nowHm, todayIso } from "@/lib/utils";
 
@@ -208,7 +208,7 @@ export function TrackerScreen({ personId }: { personId: string }) {
             {listed.map((task) => {
               const cat = catMap[task.categoryId];
               const st = stMap[task.statusId];
-              const tone = cat ? kindTone(cat.kind) : "buffer";
+              const tone = taskTone(task, cat);
               const span = spanForTask(task.start, task.end, { nowMin, isToday });
               return (
                 <li

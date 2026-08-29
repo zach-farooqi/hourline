@@ -246,6 +246,12 @@ async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapsh
     `;
   }
   await sql`
+    update categories set kind = 'work'
+    where company_id = ${member.company_id}
+      and lower(name) not in ('personal', 'break')
+      and kind in ('personal', 'break')
+  `;
+  await sql`
     delete from notices
     where person_id in (select user_id from members where company_id = ${member.company_id})
       and (kind is null or kind not in ('admin_request', 'admin_decision', 'dept_request', 'dept_decision', 'assignment_start', 'assignment_done'))

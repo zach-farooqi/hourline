@@ -5,7 +5,7 @@ import {
   type DayTask,
   type DayTotals,
 } from "@/lib/hour-math";
-import { kindTone, type Category, type Task } from "@/lib/mock";
+import { taskTone, type Category, type Task } from "@/lib/mock";
 import { cn, formatClock, formatHm, padTime } from "@/lib/utils";
 
 export function engineTasks(
@@ -147,7 +147,7 @@ export function LoggedGantt({
           if (!iv) return null;
           const left = ((iv.start - start) / span) * 100;
           const width = ((iv.end - iv.start) / span) * 100;
-          const tone = cat ? kindTone(cat.kind) : "buffer";
+          const tone = taskTone(task, cat);
           return (
             <div key={task.id} className="flex items-center gap-3">
               <p className="w-28 shrink-0 truncate text-xs text-muted">{task.name}</p>

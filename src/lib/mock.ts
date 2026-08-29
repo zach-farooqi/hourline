@@ -302,3 +302,7 @@ export function kindTone(kind: CategoryKind): "work" | "personal" | "buffer" {
   if (kind === "personal" || kind === "break") return "personal";
   return "buffer";
 }
+
+export function taskTone(task: Pick<Task, "kind">, category?: Pick<Category, "kind"> | null) {
+  return kindTone(task.kind ?? category?.kind ?? "work");
+}
