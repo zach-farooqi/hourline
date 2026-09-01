@@ -54,6 +54,7 @@ export function AllocatedBar({
   sleep,
   nowMin,
   isToday,
+  hideCaption,
 }: {
   tasks: Task[];
   categories: Category[];
@@ -61,6 +62,7 @@ export function AllocatedBar({
   sleep: string | null;
   nowMin: number;
   isToday: boolean;
+  hideCaption?: boolean;
 }) {
   const engine = engineTasks(tasks, categories);
   const bounds = { wake, sleep };
@@ -73,9 +75,11 @@ export function AllocatedBar({
   const span = Math.max(1, window.end - window.start);
   return (
     <div>
-      <p className="mb-2 text-[10px] uppercase tracking-[0.16em] text-faint">
-        Allocated time — overlaps unioned, personal wins
-      </p>
+      {hideCaption ? null : (
+        <p className="mb-2 text-[10px] uppercase tracking-[0.16em] text-faint">
+          Allocated time — overlaps unioned, personal wins
+        </p>
+      )}
       <div className="flex h-2.5 overflow-hidden rounded-full bg-surface-2">
         {segs.map((s, i) => (
           <span
@@ -89,7 +93,7 @@ export function AllocatedBar({
           />
         ))}
       </div>
-      <div className="mt-2 flex gap-4 text-[11px] text-muted">
+      <div className="mt-2 flex flex-wrap gap-4 text-[11px] text-muted">
         <span className="inline-flex items-center gap-1.5">
           <span className="size-2 rounded-full bg-work" /> Productive
         </span>
@@ -128,17 +132,31 @@ export function LoggedGantt({
 
   return (
     <div className="mt-5">
-      <HourAxis start={start} end={end} />
-      <AllocatedBar
-        tasks={tasks}
-        categories={categories}
-        wake={wake}
-        sleep={sleep}
-        nowMin={nowMin}
-        isToday={isToday}
-      />
+      <div className="flex items-center gap-3">
+        <span className="w-24 shrink-0 sm:w-28" />
+        <div className="min-w-0 flex-1">
+          <HourAxis start={start} end={end} />
+        </div>
+      </div>
+      <p className="mb-2 text-[10px] uppercase tracking-[0.16em] text-faint">
+        Allocated time — overlaps unioned, personal wins
+      </p>
+      <div className="flex items-center gap-3">
+        <p className="w-24 shrink-0 truncate text-xs text-muted sm:w-28">Day union</p>
+        <div className="min-w-0 flex-1">
+          <AllocatedBar
+            tasks={tasks}
+            categories={categories}
+            wake={wake}
+            sleep={sleep}
+            nowMin={nowMin}
+            isToday={isToday}
+            hideCaption
+          />
+        </div>
+      </div>
       <p className="mt-5 mb-2 text-[10px] uppercase tracking-[0.16em] text-faint">
-        Logged blocks
+        Logged blocks — same clock as the bar above
       </p>
       <div className="flex flex-col gap-1.5">
         {rows.map((task) => {
@@ -146,11 +164,13 @@ export function LoggedGantt({
           const iv = spanForTask(task.start, task.end, { nowMin, isToday });
           if (!iv) return null;
           const left = ((iv.start - start) / span) * 100;
-          const width = ((iv.end - iv.start) / span) * 100;
+          const rawWidth = ((iv.end - iv.start) / span) * 100;
+          const clampedLeft = Math.min(100, Math.max(0, left));
+          const width = Math.max(1.2, Math.min(100 - clampedLeft, rawWidth));
           const tone = taskTone(task, cat);
           return (
             <div key={task.id} className="flex items-center gap-3">
-              <p className="w-28 shrink-0 truncate text-xs text-muted">{task.name}</p>
+              <p className="w-24 shrink-0 truncate text-xs text-muted sm:w-28">{task.name}</p>
               <div className="relative h-4 min-w-0 flex-1 rounded-md bg-surface-2">
                 <span
                   className={cn(
@@ -160,8 +180,8 @@ export function LoggedGantt({
                     tone === "buffer" && "bg-buffer",
                   )}
                   style={{
-                    left: `${Math.max(0, left)}%`,
-                    width: `${Math.max(1.2, width)}%`,
+                    left: `${clampedLeft}%`,
+                    width: `${width}%`,
                   }}
                 />
               </div>
