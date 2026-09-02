@@ -11,10 +11,11 @@ import { cn, formatClock, formatHm, padTime } from "@/lib/utils";
 export function engineTasks(
   tasks: Task[],
   categories: Category[],
+  statuses?: { id: string; name: string }[],
 ): DayTask[] {
   return tasks.map((task) => ({
     categoryKind: task.kind ?? categories.find((c) => c.id === task.categoryId)?.kind ?? "work",
-    status: "",
+    status: statuses?.find((s) => s.id === task.statusId)?.name ?? "",
     start: task.start,
     end: task.end,
   }));

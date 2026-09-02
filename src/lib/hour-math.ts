@@ -101,6 +101,20 @@ function collectKinds(tasks: DayTask[], opts: { nowMin: number; isToday: boolean
   return { work, personal, workUnion, personalUnion, productive };
 }
 
+export function cancelledWorkMinutes(
+  tasks: DayTask[],
+  opts: { nowMin: number; isToday: boolean },
+): number {
+  const ranges: Interval[] = [];
+  for (const task of tasks) {
+    if (task.status !== "Cancelled") continue;
+    if (task.categoryKind !== "work") continue;
+    const interval = toInterval(task.start, task.end, opts.nowMin, opts.isToday);
+    if (interval) ranges.push(interval);
+  }
+  return lengthOf(mergeUnion(ranges));
+}
+
 function awakeWindow(
   bounds: DayBounds,
   work: Interval[],

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button, Chip } from "@/components/ui";
 import { exportPersonMonth } from "@/lib/export-report";
 import { LedgerStat, LoggedGantt, engineTasks } from "@/components/day-map";
-import { computeDayTotals, parseHm, type DayTotals } from "@/lib/hour-math";
+import { computeDayTotals, cancelledWorkMinutes, parseHm, type DayTotals } from "@/lib/hour-math";
 import { useDesignStore } from "@/lib/design-store";
 import {
   formatClock,
@@ -53,10 +53,25 @@ export function DashboardScreen({ personId }: { personId: string }) {
     const dayTasks = mine.filter((t) => t.date === iso);
     const bound = bounds.find((b) => b.personId === personId && b.date === iso);
     return computeDayTotals(
-      engineTasks(dayTasks, categories),
+      engineTasks(dayTasks, categories, statuses),
       { wake: bound?.wake ?? null, sleep: bound?.sleep ?? null },
       { nowMin, isToday: iso === today },
     );
+  }
+
+  function cancelledMinOn(iso: string): number {
+    const dayTasks = mine.filter((t) => t.date === iso);
+    return cancelledWorkMinutes(engineTasks(dayTasks, categories, statuses), {
+      nowMin,
+      isToday: iso === today,
+    });
+  }
+
+  function cancelledCountOn(iso: string): number {
+    return mine.filter(
+      (t) =>
+        t.date === iso && statuses.find((s) => s.id === t.statusId)?.name === "Cancelled",
+    ).length;
   }
 
   const perDay = days.map((iso) => ({ iso, totals: totalsOn(iso) }));
@@ -68,6 +83,7 @@ export function DashboardScreen({ personId }: { personId: string }) {
   const completed = monthTasks.filter((t) => statuses.find((s) => s.id === t.statusId)?.name === "Completed").length;
   const inProg = monthTasks.filter((t) => statuses.find((s) => s.id === t.statusId)?.name === "In Progress").length;
   const pending = monthTasks.filter((t) => statuses.find((s) => s.id === t.statusId)?.name === "Pending").length;
+  const cancelled = monthTasks.filter((t) => statuses.find((s) => s.id === t.statusId)?.name === "Cancelled").length;
   const maxAwake = Math.max(
     1,
     ...perDay.map((d) => d.totals.awakeMin || d.totals.productiveMin + d.totals.personalMin),
@@ -114,9 +130,10 @@ export function DashboardScreen({ personId }: { personId: string }) {
   const selectedBound = bounds.find((b) => b.personId === personId && b.date === date);
   const selectedTotals = totalsOn(date);
   const selectedWeek = weeks.find((wk) => date >= wk.start && date <= wk.end) ?? weeks[weeks.length - 1];
-  const [hover, setHover] = useState<{ iso: string; part: "work" | "personal" | "buffer" } | null>(
-    null,
-  );
+  const [hover, setHover] = useState<{
+    iso: string;
+    part: "work" | "personal" | "buffer" | "cancelled";
+  } | null>(null);
   const hoverDay = perDay.find((d) => d.iso === (hover?.iso ?? date));
   const hoverPart = hover?.part;
 
@@ -169,13 +186,14 @@ export function DashboardScreen({ personId }: { personId: string }) {
         <span className="mx-3 text-work">{completed} Completed</span>
         <span className="text-personal">{inProg} In progress</span>
         <span className="mx-3 text-faint">{pending} Pending</span>
+        <span className="text-danger">{cancelled} Cancelled</span>
       </p>
 
       <section className="rounded-[28px] bg-surface p-5 shadow-[0_0_0_1px_rgba(236,234,228,0.08)]">
         <h2 className="text-sm font-medium">Daily split</h2>
         <p className="mt-1 text-xs text-muted">
-          Hover the teal, gold, or gray slice — only that slice’s hours. Click the column to open
-          the day.
+          Hover the teal, gold, gray, or red slice — hours for teal/gold/gray; red is cancelled
+          count only. Click the column to open the day.
         </p>
         {hoverDay ? (
           <p className="mt-3 text-sm tabular-nums">
@@ -196,6 +214,11 @@ export function DashboardScreen({ personId }: { personId: string }) {
               </span>
             ) : hoverPart === "buffer" ? (
               <span className="ml-3 text-buffer">Buffer {formatHm(hoverDay.totals.bufferMin)}</span>
+            ) : hoverPart === "cancelled" ? (
+              <span className="ml-3 text-danger">
+                Cancelled {cancelledCountOn(hoverDay.iso)} task
+                {cancelledCountOn(hoverDay.iso) === 1 ? "" : "s"}
+              </span>
             ) : (
               <span className="ml-3 text-muted">Hover a color on the bar</span>
             )}
@@ -209,7 +232,10 @@ export function DashboardScreen({ personId }: { personId: string }) {
             const t = d.totals;
             const alloc = t.awakeMin || t.productiveMin + t.personalMin;
             const h = alloc ? Math.max(18, (alloc / maxAwake) * 100) : 4;
-            const pWork = alloc ? (t.productiveMin / alloc) * 100 : 0;
+            const cancelMin = Math.min(cancelledMinOn(d.iso), t.productiveMin);
+            const liveWork = Math.max(0, t.productiveMin - cancelMin);
+            const pWork = alloc ? (liveWork / alloc) * 100 : 0;
+            const pCancel = alloc ? (cancelMin / alloc) * 100 : 0;
             const pPers = alloc ? (t.personalMin / alloc) * 100 : 0;
             const pBuf = t.awakeMin ? (t.bufferMin / t.awakeMin) * 100 : 0;
             const selected = d.iso === date;
@@ -253,10 +279,19 @@ export function DashboardScreen({ personId }: { personId: string }) {
                     className="w-full bg-work"
                     title={`${dayLabel} · Productive ${formatHm(t.productiveMin)}`}
                     style={{
-                      height: t.productiveMin > 0 ? `${Math.max(pWork, 8)}%` : 0,
-                      minHeight: t.productiveMin > 0 ? 10 : 0,
+                      height: liveWork > 0 ? `${Math.max(pWork, 8)}%` : 0,
+                      minHeight: liveWork > 0 ? 10 : 0,
                     }}
                     onMouseEnter={() => setHover({ iso: d.iso, part: "work" })}
+                  />
+                  <span
+                    className="w-full bg-danger"
+                    title={`${dayLabel} · Cancelled ${cancelledCountOn(d.iso)}`}
+                    style={{
+                      height: cancelMin > 0 ? `${Math.max(pCancel, 8)}%` : 0,
+                      minHeight: cancelMin > 0 ? 10 : 0,
+                    }}
+                    onMouseEnter={() => setHover({ iso: d.iso, part: "cancelled" })}
                   />
                 </span>
               </button>
@@ -267,6 +302,10 @@ export function DashboardScreen({ personId }: { personId: string }) {
           <span>
             <span className="mr-1.5 inline-block size-2 rounded-sm bg-work" />
             Productive
+          </span>
+          <span>
+            <span className="mr-1.5 inline-block size-2 rounded-sm bg-danger" />
+            Cancelled
           </span>
           <span>
             <span className="mr-1.5 inline-block size-2 rounded-sm bg-personal" />
@@ -295,6 +334,7 @@ export function DashboardScreen({ personId }: { personId: string }) {
               <th className="pb-2 font-medium">Range</th>
               <th className="pb-2 font-medium">Done</th>
               <th className="pb-2 font-medium">Open</th>
+              <th className="pb-2 font-medium">Cancelled</th>
               <th className="pb-2 font-medium">Productive</th>
               <th className="pb-2 font-medium">Personal</th>
               <th className="pb-2 font-medium">Buffer</th>
@@ -312,6 +352,11 @@ export function DashboardScreen({ personId }: { personId: string }) {
                 const n = statuses.find((s) => s.id === t.statusId)?.name;
                 return wk.days.includes(t.date) && (n === "In Progress" || n === "On Hold");
               }).length;
+              const cancelledWk = mine.filter(
+                (t) =>
+                  wk.days.includes(t.date) &&
+                  statuses.find((s) => s.id === t.statusId)?.name === "Cancelled",
+              ).length;
               const on = selectedWeek?.label === wk.label;
               return (
                 <tr
@@ -322,6 +367,7 @@ export function DashboardScreen({ personId }: { personId: string }) {
                   <td className="py-3 text-muted">{wk.range}</td>
                   <td className="py-3 tabular-nums">{done}</td>
                   <td className="py-3 tabular-nums">{open}</td>
+                  <td className="py-3 tabular-nums text-danger">{cancelledWk}</td>
                   <td className="py-3 tabular-nums text-work">{formatHm(tot.productiveMin)}</td>
                   <td className="py-3 tabular-nums text-personal">{formatHm(tot.personalMin)}</td>
                   <td className="py-3 tabular-nums text-buffer">{formatHm(tot.bufferMin)}</td>
