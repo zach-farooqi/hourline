@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play, Plus, Trash2 } from "lucide-react";
 import { LedgerStat, LoggedGantt, engineTasks } from "@/components/day-map";
-import { Button, Chip } from "@/components/ui";
+import { Button, Chip, statusChipClass } from "@/components/ui";
 import { CategoryMenu, MenuOpenScope, StatusMenu } from "@/components/category-menu";
 import { computeDayTotals, parseHm, spanForTask } from "@/lib/hour-math";
 import { taskTone, type CategoryKind, type Task } from "@/lib/mock";
@@ -247,22 +247,20 @@ export function TrackerScreen({ personId }: { personId: string }) {
                     {span ? (
                       <Chip className="tabular-nums">{formatHm(span.end - span.start)}</Chip>
                     ) : null}
-                    <Chip
-                      className={cn(
-                        st?.name === "Cancelled" && "bg-danger/20 text-danger",
-                      )}
-                    >
-                      {st?.name}
-                    </Chip>
+                    <Chip className={statusChipClass(st?.name)}>{st?.name}</Chip>
                     {st?.name === "In Progress" ? (
-                      <Button variant="secondary" className="h-9 rounded-full px-3" onClick={() => holdTask(task.id)}>
-                        <Pause className="size-3.5" />
+                      <Button
+                        variant="secondary"
+                        className="h-7 min-h-0 rounded-full px-2.5 text-xs"
+                        onClick={() => holdTask(task.id)}
+                      >
+                        <Pause className="size-3" />
                         Hold
                       </Button>
                     ) : null}
                     {st?.name === "On Hold" ? (
-                      <Button className="h-9 rounded-full px-3" onClick={() => resumeTask(task.id)}>
-                        <Play className="size-3.5" />
+                      <Button className="h-7 min-h-0 rounded-full px-2.5 text-xs" onClick={() => resumeTask(task.id)}>
+                        <Play className="size-3" />
                         Resume
                       </Button>
                     ) : null}

@@ -111,3 +111,12 @@ export function Chip({ children, className }: { children: ReactNode; className?:
     </span>
   );
 }
+
+export function statusChipClass(name?: string) {
+  if (name === "Completed") return "bg-work/20 text-work";
+  if (name === "In Progress") return "bg-sage/15 text-sage";
+  if (name === "On Hold") return "bg-personal/20 text-personal";
+  if (name === "Pending") return "bg-surface-2 text-faint";
+  if (name === "Cancelled") return "bg-danger/20 text-danger";
+  return "";
+}

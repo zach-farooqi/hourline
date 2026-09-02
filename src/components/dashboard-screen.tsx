@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Chip } from "@/components/ui";
+import { Button, Chip, statusChipClass } from "@/components/ui";
 import { exportPersonMonth } from "@/lib/export-report";
 import { LedgerStat, LoggedGantt, engineTasks } from "@/components/day-map";
 import { computeDayTotals, cancelledWorkMinutes, parseHm, type DayTotals } from "@/lib/hour-math";
@@ -557,9 +557,7 @@ function DayTaskRow({
       <span className="min-w-0 flex-1 font-medium">{task.name}</span>
       <span className="flex gap-1.5">
         <Chip>{cat?.name}</Chip>
-        <Chip className={st?.name === "Cancelled" ? "bg-danger/20 text-danger" : undefined}>
-          {st?.name}
-        </Chip>
+        <Chip className={statusChipClass(st?.name)}>{st?.name}</Chip>
       </span>
     </li>
   );
