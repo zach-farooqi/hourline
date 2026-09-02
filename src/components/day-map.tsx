@@ -103,6 +103,9 @@ export function AllocatedBar({
         <span className="inline-flex items-center gap-1.5">
           <span className="size-2 rounded-full bg-buffer" /> Buffer
         </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="size-2 rounded-full bg-danger" /> Cancelled (still counts)
+        </span>
       </div>
     </div>
   );
@@ -111,6 +114,7 @@ export function AllocatedBar({
 export function LoggedGantt({
   tasks,
   categories,
+  statuses,
   wake,
   sleep,
   nowMin,
@@ -118,6 +122,7 @@ export function LoggedGantt({
 }: {
   tasks: Task[];
   categories: Category[];
+  statuses?: { id: string; name: string }[];
   wake: string | null;
   sleep: string | null;
   nowMin: number;
@@ -168,6 +173,7 @@ export function LoggedGantt({
           const clampedLeft = Math.min(100, Math.max(0, left));
           const width = Math.max(1.2, Math.min(100 - clampedLeft, rawWidth));
           const tone = taskTone(task, cat);
+          const cancelled = statuses?.find((s) => s.id === task.statusId)?.name === "Cancelled";
           return (
             <div key={task.id} className="flex items-center gap-3">
               <p className="w-24 shrink-0 truncate text-xs text-muted sm:w-28">{task.name}</p>
@@ -175,9 +181,13 @@ export function LoggedGantt({
                 <span
                   className={cn(
                     "absolute top-0 h-4 rounded-md",
-                    tone === "work" && "bg-work",
-                    tone === "personal" && "bg-personal",
-                    tone === "buffer" && "bg-buffer",
+                    cancelled
+                      ? "bg-danger"
+                      : tone === "work"
+                        ? "bg-work"
+                        : tone === "personal"
+                          ? "bg-personal"
+                          : "bg-buffer",
                   )}
                   style={{
                     left: `${clampedLeft}%`,

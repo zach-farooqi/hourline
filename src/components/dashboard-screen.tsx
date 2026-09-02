@@ -411,6 +411,7 @@ export function DashboardScreen({ personId }: { personId: string }) {
           <LoggedGantt
             tasks={selectedTasks}
             categories={categories}
+            statuses={statuses}
             wake={selectedBound?.wake ?? null}
             sleep={selectedBound?.sleep ?? null}
             nowMin={nowMin}
@@ -487,7 +488,9 @@ function DayTaskRow({
       <span className="min-w-0 flex-1 font-medium">{task.name}</span>
       <span className="flex gap-1.5">
         <Chip>{cat?.name}</Chip>
-        <Chip>{st?.name}</Chip>
+        <Chip className={st?.name === "Cancelled" ? "bg-danger/20 text-danger" : undefined}>
+          {st?.name}
+        </Chip>
       </span>
     </li>
   );

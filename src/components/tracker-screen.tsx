@@ -186,6 +186,7 @@ export function TrackerScreen({ personId }: { personId: string }) {
         <LoggedGantt
           tasks={listed}
           categories={categories}
+          statuses={statuses}
           wake={wake}
           sleep={sleep}
           nowMin={nowMin}
@@ -246,7 +247,13 @@ export function TrackerScreen({ personId }: { personId: string }) {
                     {span ? (
                       <Chip className="tabular-nums">{formatHm(span.end - span.start)}</Chip>
                     ) : null}
-                    <Chip>{st?.name}</Chip>
+                    <Chip
+                      className={cn(
+                        st?.name === "Cancelled" && "bg-danger/20 text-danger",
+                      )}
+                    >
+                      {st?.name}
+                    </Chip>
                     {st?.name === "In Progress" ? (
                       <Button variant="secondary" className="h-9 rounded-full px-3" onClick={() => holdTask(task.id)}>
                         <Pause className="size-3.5" />
