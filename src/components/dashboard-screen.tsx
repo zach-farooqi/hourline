@@ -15,6 +15,7 @@ import {
 } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import type { Category, Task } from "@/lib/mock";
+import { taskTone } from "@/lib/mock";
 
 function emptyTotals(): DayTotals {
   return { awakeMin: 0, productiveMin: 0, personalMin: 0, bufferMin: 0, sleepMissing: false };
@@ -72,6 +73,30 @@ export function DashboardScreen({ personId }: { personId: string }) {
       (t) =>
         t.date === iso && statuses.find((s) => s.id === t.statusId)?.name === "Cancelled",
     ).length;
+  }
+
+  function dayKind(task: Task) {
+    return taskTone(
+      task,
+      categories.find((c) => c.id === task.categoryId),
+    );
+  }
+
+  function productiveCountOn(iso: string): number {
+    return mine.filter(
+      (t) =>
+        t.date === iso &&
+        dayKind(t) === "work" &&
+        statuses.find((s) => s.id === t.statusId)?.name !== "Cancelled",
+    ).length;
+  }
+
+  function personalCountOn(iso: string): number {
+    return mine.filter((t) => t.date === iso && dayKind(t) === "personal").length;
+  }
+
+  function tasksLabel(n: number) {
+    return `${n} task${n === 1 ? "" : "s"}`;
   }
 
   const perDay = days.map((iso) => ({ iso, totals: totalsOn(iso) }));
@@ -206,18 +231,17 @@ export function DashboardScreen({ personId }: { personId: string }) {
             </span>
             {hoverPart === "work" ? (
               <span className="ml-3 text-work">
-                Productive {formatHm(hoverDay.totals.productiveMin)}
+                Productive {formatHm(hoverDay.totals.productiveMin)} · {tasksLabel(productiveCountOn(hoverDay.iso))}
               </span>
             ) : hoverPart === "personal" ? (
               <span className="ml-3 text-personal">
-                Personal {formatHm(hoverDay.totals.personalMin)}
+                Personal {formatHm(hoverDay.totals.personalMin)} · {tasksLabel(personalCountOn(hoverDay.iso))}
               </span>
             ) : hoverPart === "buffer" ? (
               <span className="ml-3 text-buffer">Buffer {formatHm(hoverDay.totals.bufferMin)}</span>
             ) : hoverPart === "cancelled" ? (
               <span className="ml-3 text-danger">
-                Cancelled {cancelledCountOn(hoverDay.iso)} task
-                {cancelledCountOn(hoverDay.iso) === 1 ? "" : "s"}
+                Cancelled {tasksLabel(cancelledCountOn(hoverDay.iso))}
               </span>
             ) : (
               <span className="ml-3 text-muted">Hover a color on the bar</span>
@@ -268,7 +292,7 @@ export function DashboardScreen({ personId }: { personId: string }) {
                   />
                   <span
                     className="w-full bg-personal"
-                    title={`${dayLabel} · Personal ${formatHm(t.personalMin)}`}
+                    title={`${dayLabel} · Personal ${formatHm(t.personalMin)} · ${tasksLabel(personalCountOn(d.iso))}`}
                     style={{
                       height: t.personalMin > 0 ? `${Math.max(pPers, 8)}%` : 0,
                       minHeight: t.personalMin > 0 ? 10 : 0,
@@ -277,7 +301,7 @@ export function DashboardScreen({ personId }: { personId: string }) {
                   />
                   <span
                     className="w-full bg-work"
-                    title={`${dayLabel} · Productive ${formatHm(t.productiveMin)}`}
+                    title={`${dayLabel} · Productive ${formatHm(t.productiveMin)} · ${tasksLabel(productiveCountOn(d.iso))}`}
                     style={{
                       height: liveWork > 0 ? `${Math.max(pWork, 8)}%` : 0,
                       minHeight: liveWork > 0 ? 10 : 0,
@@ -286,7 +310,7 @@ export function DashboardScreen({ personId }: { personId: string }) {
                   />
                   <span
                     className="w-full bg-danger"
-                    title={`${dayLabel} · Cancelled ${cancelledCountOn(d.iso)}`}
+                    title={`${dayLabel} · Cancelled ${tasksLabel(cancelledCountOn(d.iso))}`}
                     style={{
                       height: cancelMin > 0 ? `${Math.max(pCancel, 8)}%` : 0,
                       minHeight: cancelMin > 0 ? 10 : 0,
