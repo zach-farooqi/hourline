@@ -16,6 +16,10 @@
   --color-sage: #d5e4d2;
   --color-warn: #c4a06c;
   --color-danger: #c45c4a;
+  --color-status-done: #a8a49c;
+  --color-status-prog: #7d8b96;
+  --color-status-hold: #8b7364;
+  --color-status-pend: #6e6b64;
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Newsreader", Georgia, "Times New Roman", serif;
   --radius-sm: 8px;
