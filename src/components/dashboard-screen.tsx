@@ -217,8 +217,7 @@ export function DashboardScreen({ personId }: { personId: string }) {
       <section className="rounded-[28px] bg-surface p-5 shadow-[0_0_0_1px_rgba(236,234,228,0.08)]">
         <h2 className="text-sm font-medium">Daily split</h2>
         <p className="mt-1 text-xs text-muted">
-          Hover the teal, gold, gray, or red slice — hours for teal/gold/gray; red is cancelled
-          count only. Click the column to open the day.
+          Hover a color: hours and task count. Cancelled minutes are also inside Productive.
         </p>
         {hoverDay ? (
           <p className="mt-3 text-sm tabular-nums">
@@ -241,7 +240,7 @@ export function DashboardScreen({ personId }: { personId: string }) {
               <span className="ml-3 text-buffer">Buffer {formatHm(hoverDay.totals.bufferMin)}</span>
             ) : hoverPart === "cancelled" ? (
               <span className="ml-3 text-danger">
-                Cancelled {tasksLabel(cancelledCountOn(hoverDay.iso))}
+                Cancelled {formatHm(cancelledMinOn(hoverDay.iso))} · {tasksLabel(cancelledCountOn(hoverDay.iso))}
               </span>
             ) : (
               <span className="ml-3 text-muted">Hover a color on the bar</span>
@@ -310,7 +309,7 @@ export function DashboardScreen({ personId }: { personId: string }) {
                   />
                   <span
                     className="w-full bg-danger"
-                    title={`${dayLabel} · Cancelled ${tasksLabel(cancelledCountOn(d.iso))}`}
+                    title={`${dayLabel} · Cancelled ${formatHm(cancelMin)} · ${tasksLabel(cancelledCountOn(d.iso))}`}
                     style={{
                       height: cancelMin > 0 ? `${Math.max(pCancel, 8)}%` : 0,
                       minHeight: cancelMin > 0 ? 10 : 0,
