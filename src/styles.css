@@ -20,6 +20,7 @@
   --color-status-prog: #7d8b96;
   --color-status-hold: #8b7364;
   --color-status-pend: #6e6b64;
+  --color-pending: #d8d4cb;
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Newsreader", Georgia, "Times New Roman", serif;
   --radius-sm: 8px;

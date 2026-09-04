@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Pause, Play, Plus, Trash2 } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Pause, Play, Plus, Trash2 } from "lucide-react";
 import { LedgerStat, LoggedGantt, engineTasks } from "@/components/day-map";
+import { DayCalendar } from "@/components/day-calendar";
 import { Button, Chip, statusChipClass } from "@/components/ui";
 import { CategoryMenu, MenuOpenScope, StatusMenu } from "@/components/category-menu";
 import { computeDayTotals, parseHm, spanForTask } from "@/lib/hour-math";
@@ -62,6 +63,7 @@ export function TrackerScreen({ personId }: { personId: string }) {
     [engine, wake, sleep, nowMin, isToday],
   );
   const [editing, setEditing] = useState<Task | null>(null);
+  const [calOpen, setCalOpen] = useState(false);
   const viewingOther = isLead && personId !== meId;
   const taskCategories = categories.filter((c) => c.kind !== "wake" && c.kind !== "sleep");
 
@@ -96,9 +98,15 @@ export function TrackerScreen({ personId }: { personId: string }) {
         </button>
         <div className="min-w-0 flex-1">
           <p className="text-[11px] uppercase tracking-[0.2em] text-faint">Daily tracker</p>
-          <h1 className="font-display text-[1.65rem] leading-tight font-medium tracking-tight sm:text-4xl">
-            {prettyLong(date)}
-          </h1>
+          <button type="button" className="text-left" onClick={() => setCalOpen((o) => !o)}>
+            <h1 className="font-display text-[1.45rem] leading-tight font-medium tracking-tight sm:text-4xl">
+              {prettyLong(date)}
+            </h1>
+            <span className="mt-1 inline-flex items-center gap-1 text-xs text-muted">
+              <CalendarDays className="size-3.5" />
+              Jump to date
+            </span>
+          </button>
         </div>
         <button
           type="button"
@@ -112,6 +120,15 @@ export function TrackerScreen({ personId }: { personId: string }) {
           Today
         </Button>
       </header>
+      {calOpen ? (
+        <DayCalendar
+          value={date}
+          onChange={(iso) => {
+            setDate(iso);
+            setCalOpen(false);
+          }}
+        />
+      ) : null}
       {viewingOther ? (
         <p className="text-sm text-muted">
           {person?.name}
@@ -225,7 +242,7 @@ export function TrackerScreen({ personId }: { personId: string }) {
                       {formatClock(task.start)}
                       {task.end ? ` – ${formatClock(task.end)}` : " – now"}
                     </span>
-                    <span className="mt-0.5 block font-medium">{task.name || "Untitled"}</span>
+                    <span className="mt-0.5 block line-clamp-2 font-medium">{task.name || "Untitled"}</span>
                     {task.notes ? (
                       <span className="mt-0.5 block text-sm text-muted">{task.notes}</span>
                     ) : null}

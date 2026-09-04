@@ -642,10 +642,15 @@ export const startAssignmentFn = createServerFn({ method: "POST" })
     if (!member) return snap;
     const asg = (
       await sql<{ id: string; person_id: string; title: string; notes: string }>`
-        select id, person_id, title, notes from assignments where id = ${data.id} and person_id = ${member.user_id}
+        select a.id, a.person_id, a.title, a.notes
+        from assignments a
+        join members m on m.user_id = a.person_id
+        where a.id = ${data.id} and m.company_id = ${member.company_id}
       `
     )[0];
     if (!asg) return snap;
+    const lead = member.role === "owner" || member.role === "admin";
+    if (asg.person_id !== member.user_id && !lead) return snap;
     const workCat = (
       await sql<{ id: string }>`
         select id from categories where company_id = ${member.company_id} and kind = 'work' order by name limit 1
@@ -655,7 +660,7 @@ export const startAssignmentFn = createServerFn({ method: "POST" })
     await sql`update assignments set state = 'started' where id = ${asg.id}`;
     await sql`
       insert into tasks (id, person_id, date, name, category_id, status_id, start_hm, end_hm, notes, assignment_id)
-      values (${nid()}, ${member.user_id}, ${data.date}, ${asg.title}, ${workCat?.id ?? ""}, ${prog}, ${data.start}, ${null}, ${asg.notes}, ${asg.id})
+      values (${nid()}, ${asg.person_id}, ${data.date}, ${asg.title}, ${workCat?.id ?? ""}, ${prog}, ${data.start}, ${null}, ${asg.notes}, ${asg.id})
     `;
     await notifyLeadsExcept(
       sql,
@@ -664,7 +669,7 @@ export const startAssignmentFn = createServerFn({ method: "POST" })
       `${member.name} started ${asg.title}`,
       "Start = now on their tracker. Tap to open.",
       "assignment_start",
-      member.user_id,
+      asg.person_id,
     );
     return loadSnapshot(sql, member);
   });
@@ -676,11 +681,16 @@ export const completeAssignmentFn = createServerFn({ method: "POST" })
     const { sql, member, snap } = await forUser(context.userId);
     if (!member) return snap;
     const asg = (
-      await sql<{ id: string; title: string }>`
-        select id, title from assignments where id = ${data.id} and person_id = ${member.user_id}
+      await sql<{ id: string; title: string; person_id: string }>`
+        select a.id, a.title, a.person_id
+        from assignments a
+        join members m on m.user_id = a.person_id
+        where a.id = ${data.id} and m.company_id = ${member.company_id}
       `
     )[0];
     if (!asg) return snap;
+    const lead = member.role === "owner" || member.role === "admin";
+    if (asg.person_id !== member.user_id && !lead) return snap;
     const done = `${member.company_id}:done`;
     await sql`update assignments set state = 'done' where id = ${asg.id}`;
     await sql`
@@ -694,7 +704,7 @@ export const completeAssignmentFn = createServerFn({ method: "POST" })
       `${member.name} completed ${asg.title}`,
       "Ended on their tracker. Tap to open.",
       "assignment_done",
-      member.user_id,
+      asg.person_id,
     );
     return loadSnapshot(sql, member);
   });

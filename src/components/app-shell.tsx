@@ -251,7 +251,7 @@ export function AppShell() {
         ) : null}
       </div>
 
-      {drillPersonId && isLead && (tab === "today" || tab === "dashboard") ? (
+      {drillPersonId && isLead && (tab === "today" || tab === "dashboard" || tab === "inbox") ? (
         <div className="mx-auto flex max-w-[1180px] flex-wrap items-center gap-3 px-4 pt-3 sm:px-8">
           <button
             type="button"
@@ -266,6 +266,15 @@ export function AppShell() {
           <p className="text-sm text-muted">
             Viewing {people.find((p) => p.id === drillPersonId)?.name}’s ledger
           </p>
+          <button type="button" className="h-10 text-sm text-muted" onClick={() => setTab("dashboard")}>
+            Dashboard
+          </button>
+          <button type="button" className="h-10 text-sm text-muted" onClick={() => setTab("today")}>
+            Tracker
+          </button>
+          <button type="button" className="h-10 text-sm text-muted" onClick={() => setTab("inbox")}>
+            Inbox
+          </button>
         </div>
       ) : null}
 

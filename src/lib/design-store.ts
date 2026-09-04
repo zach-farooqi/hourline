@@ -196,7 +196,8 @@ export const useDesignStore = create<DesignState>((set, get) => ({
   setTab: (tab) =>
     set({
       tab,
-      drillPersonId: tab === "today" || tab === "dashboard" ? get().drillPersonId : null,
+      drillPersonId:
+        tab === "today" || tab === "dashboard" || tab === "inbox" ? get().drillPersonId : null,
     }),
   setDrill: (id) =>
     set({
@@ -383,10 +384,14 @@ export const useDesignStore = create<DesignState>((set, get) => ({
     );
   },
   startAssignment: (id) => {
+    const asg = get().assignments.find((a) => a.id === id);
     void startAssignmentFn({ data: { id, date: get().date || todayIso(), start: nowHm() } }).then(
       (snap) => {
         get().applySnap(snap);
-        set({ tab: "today", drillPersonId: null });
+        set({
+          tab: "today",
+          drillPersonId: asg && asg.personId !== get().meId ? asg.personId : get().drillPersonId,
+        });
       },
     );
   },

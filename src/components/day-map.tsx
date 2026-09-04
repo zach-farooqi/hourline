@@ -138,8 +138,8 @@ export function LoggedGantt({
 
   return (
     <div className="mt-5">
-      <div className="flex items-center gap-3">
-        <span className="w-24 shrink-0 sm:w-28" />
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+        <span className="hidden sm:block sm:w-28 sm:shrink-0" />
         <div className="min-w-0 flex-1">
           <HourAxis start={start} end={end} />
         </div>
@@ -147,8 +147,8 @@ export function LoggedGantt({
       <p className="mb-2 text-[10px] uppercase tracking-[0.16em] text-faint">
         Allocated time — overlaps unioned, personal wins
       </p>
-      <div className="flex items-center gap-3">
-        <p className="w-24 shrink-0 truncate text-xs text-muted sm:w-28">Day union</p>
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+        <p className="text-xs text-muted sm:w-28 sm:shrink-0 sm:truncate">Day union</p>
         <div className="min-w-0 flex-1">
           <AllocatedBar
             tasks={tasks}
@@ -176,8 +176,8 @@ export function LoggedGantt({
           const tone = taskTone(task, cat);
           const cancelled = statuses?.find((s) => s.id === task.statusId)?.name === "Cancelled";
           return (
-            <div key={task.id} className="flex items-center gap-3">
-              <p className="w-24 shrink-0 truncate text-xs text-muted sm:w-28">{task.name}</p>
+            <div key={task.id} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+              <p className="line-clamp-2 text-xs text-muted sm:w-28 sm:shrink-0 sm:truncate">{task.name}</p>
               <div className="relative h-4 min-w-0 flex-1 rounded-md bg-surface-2">
                 <span
                   className={cn(

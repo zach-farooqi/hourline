@@ -1,8 +1,14 @@
-import { useState } from "react";
 import { Button, Chip, statusChipClass } from "@/components/ui";
 import { exportPersonMonth } from "@/lib/export-report";
 import { LedgerStat, LoggedGantt, engineTasks } from "@/components/day-map";
-import { computeDayTotals, cancelledWorkMinutes, parseHm, type DayTotals } from "@/lib/hour-math";
+import { DailySplitChart, type SplitDay } from "@/components/daily-split";
+import {
+  computeDayTotals,
+  cancelledWorkMinutes,
+  pendingWorkMinutes,
+  parseHm,
+  type DayTotals,
+} from "@/lib/hour-math";
 import { useDesignStore } from "@/lib/design-store";
 import {
   formatClock,
@@ -95,11 +101,37 @@ export function DashboardScreen({ personId }: { personId: string }) {
     return mine.filter((t) => t.date === iso && dayKind(t) === "personal").length;
   }
 
-  function tasksLabel(n: number) {
-    return `${n} task${n === 1 ? "" : "s"}`;
+  function statusName(task: Task) {
+    return statuses.find((s) => s.id === task.statusId)?.name;
+  }
+
+  function pendingMinOn(iso: string): number {
+    const dayTasks = mine.filter((t) => t.date === iso);
+    return pendingWorkMinutes(engineTasks(dayTasks, categories, statuses), {
+      nowMin,
+      isToday: iso === today,
+    });
+  }
+
+  function pendingCountOn(iso: string): number {
+    return mine.filter((t) => t.date === iso && statusName(t) === "Pending").length;
+  }
+
+  function openCountOn(iso: string): number {
+    return mine.filter((t) => t.date === iso && t.start && !t.end).length;
   }
 
   const perDay = days.map((iso) => ({ iso, totals: totalsOn(iso) }));
+  const splitDays: SplitDay[] = perDay.map((d) => ({
+    ...d,
+    cancelMin: cancelledMinOn(d.iso),
+    cancelCount: cancelledCountOn(d.iso),
+    pendingMin: pendingMinOn(d.iso),
+    pendingCount: pendingCountOn(d.iso),
+    workCount: productiveCountOn(d.iso),
+    personalCount: personalCountOn(d.iso),
+    openCount: openCountOn(d.iso),
+  }));
   const monthTotals = perDay.reduce((acc, d) => addTotals(acc, d.totals), emptyTotals());
   const monthTasks = mine.filter((t) => t.date.startsWith(`${year}-${String(month).padStart(2, "0")}`));
   const workCount = monthTasks.filter(
@@ -109,10 +141,6 @@ export function DashboardScreen({ personId }: { personId: string }) {
   const inProg = monthTasks.filter((t) => statuses.find((s) => s.id === t.statusId)?.name === "In Progress").length;
   const pending = monthTasks.filter((t) => statuses.find((s) => s.id === t.statusId)?.name === "Pending").length;
   const cancelled = monthTasks.filter((t) => statuses.find((s) => s.id === t.statusId)?.name === "Cancelled").length;
-  const maxAwake = Math.max(
-    1,
-    ...perDay.map((d) => d.totals.awakeMin || d.totals.productiveMin + d.totals.personalMin),
-  );
 
   const monthLabel = new Date(year, month - 1, 1).toLocaleDateString("en-US", {
     month: "long",
@@ -155,12 +183,6 @@ export function DashboardScreen({ personId }: { personId: string }) {
   const selectedBound = bounds.find((b) => b.personId === personId && b.date === date);
   const selectedTotals = totalsOn(date);
   const selectedWeek = weeks.find((wk) => date >= wk.start && date <= wk.end) ?? weeks[weeks.length - 1];
-  const [hover, setHover] = useState<{
-    iso: string;
-    part: "work" | "personal" | "buffer" | "cancelled";
-  } | null>(null);
-  const hoverDay = perDay.find((d) => d.iso === (hover?.iso ?? date));
-  const hoverPart = hover?.part;
 
   return (
     <div className="flex flex-col gap-8 pb-10">
@@ -214,142 +236,13 @@ export function DashboardScreen({ personId }: { personId: string }) {
         <span className="text-danger">{cancelled} Cancelled</span>
       </p>
 
-      <section className="rounded-[28px] bg-surface p-5 shadow-[0_0_0_1px_rgba(236,234,228,0.08)]">
-        <h2 className="text-sm font-medium">Daily split</h2>
-        <p className="mt-1 text-xs text-muted">
-          Hover a color: hours and task count. Cancelled minutes are also inside Productive.
-        </p>
-        {hoverDay ? (
-          <p className="mt-3 text-sm tabular-nums">
-            <span className="text-fg">
-              {new Date(`${hoverDay.iso}T12:00:00`).toLocaleDateString("en-US", {
-                weekday: "short",
-                month: "short",
-                day: "numeric",
-              })}
-            </span>
-            {hoverPart === "work" ? (
-              <span className="ml-3 text-work">
-                Productive {formatHm(hoverDay.totals.productiveMin)} · {tasksLabel(productiveCountOn(hoverDay.iso))}
-              </span>
-            ) : hoverPart === "personal" ? (
-              <span className="ml-3 text-personal">
-                Personal {formatHm(hoverDay.totals.personalMin)} · {tasksLabel(personalCountOn(hoverDay.iso))}
-              </span>
-            ) : hoverPart === "buffer" ? (
-              <span className="ml-3 text-buffer">Buffer {formatHm(hoverDay.totals.bufferMin)}</span>
-            ) : hoverPart === "cancelled" ? (
-              <span className="ml-3 text-danger">
-                Cancelled {formatHm(cancelledMinOn(hoverDay.iso))} · {tasksLabel(cancelledCountOn(hoverDay.iso))}
-              </span>
-            ) : (
-              <span className="ml-3 text-muted">Hover a color on the bar</span>
-            )}
-          </p>
-        ) : null}
-        <div
-          className="mt-6 flex h-44 items-end gap-[3px]"
-          onMouseLeave={() => setHover(null)}
-        >
-          {perDay.map((d) => {
-            const t = d.totals;
-            const alloc = t.awakeMin || t.productiveMin + t.personalMin;
-            const h = alloc ? Math.max(18, (alloc / maxAwake) * 100) : 4;
-            const cancelMin = Math.min(cancelledMinOn(d.iso), t.productiveMin);
-            const liveWork = Math.max(0, t.productiveMin - cancelMin);
-            const pWork = alloc ? (liveWork / alloc) * 100 : 0;
-            const pCancel = alloc ? (cancelMin / alloc) * 100 : 0;
-            const pPers = alloc ? (t.personalMin / alloc) * 100 : 0;
-            const pBuf = t.awakeMin ? (t.bufferMin / t.awakeMin) * 100 : 0;
-            const selected = d.iso === date;
-            const dayLabel = new Date(`${d.iso}T12:00:00`).toLocaleDateString("en-US", {
-              weekday: "short",
-              month: "short",
-              day: "numeric",
-            });
-            return (
-              <button
-                key={d.iso}
-                type="button"
-                aria-label={`${dayLabel}, productive ${formatHm(t.productiveMin)}, personal ${formatHm(t.personalMin)}, buffer ${formatHm(t.bufferMin)}`}
-                className={cn("flex h-full min-w-0 items-end", selected && "opacity-100")}
-                style={{ flex: "1 1 0" }}
-                onClick={() => setDate(d.iso)}
-              >
-                <span
-                  className="flex w-full flex-col-reverse overflow-hidden rounded-[3px]"
-                  style={{ height: `${h}%` }}
-                >
-                  <span
-                    className="w-full bg-buffer"
-                    title={`${dayLabel} · Buffer ${formatHm(t.bufferMin)}`}
-                    style={{
-                      height: t.bufferMin > 0 ? `${Math.max(pBuf, 8)}%` : 0,
-                      minHeight: t.bufferMin > 0 ? 10 : 0,
-                    }}
-                    onMouseEnter={() => setHover({ iso: d.iso, part: "buffer" })}
-                  />
-                  <span
-                    className="w-full bg-personal"
-                    title={`${dayLabel} · Personal ${formatHm(t.personalMin)} · ${tasksLabel(personalCountOn(d.iso))}`}
-                    style={{
-                      height: t.personalMin > 0 ? `${Math.max(pPers, 8)}%` : 0,
-                      minHeight: t.personalMin > 0 ? 10 : 0,
-                    }}
-                    onMouseEnter={() => setHover({ iso: d.iso, part: "personal" })}
-                  />
-                  <span
-                    className="w-full bg-work"
-                    title={`${dayLabel} · Productive ${formatHm(t.productiveMin)} · ${tasksLabel(productiveCountOn(d.iso))}`}
-                    style={{
-                      height: liveWork > 0 ? `${Math.max(pWork, 8)}%` : 0,
-                      minHeight: liveWork > 0 ? 10 : 0,
-                    }}
-                    onMouseEnter={() => setHover({ iso: d.iso, part: "work" })}
-                  />
-                  <span
-                    className="w-full bg-danger"
-                    title={`${dayLabel} · Cancelled ${formatHm(cancelMin)} · ${tasksLabel(cancelledCountOn(d.iso))}`}
-                    style={{
-                      height: cancelMin > 0 ? `${Math.max(pCancel, 8)}%` : 0,
-                      minHeight: cancelMin > 0 ? 10 : 0,
-                    }}
-                    onMouseEnter={() => setHover({ iso: d.iso, part: "cancelled" })}
-                  />
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        <div className="mt-3 flex flex-wrap gap-4 text-[11px] text-muted">
-          <span>
-            <span className="mr-1.5 inline-block size-2 rounded-sm bg-work" />
-            Productive
-          </span>
-          <span>
-            <span className="mr-1.5 inline-block size-2 rounded-sm bg-danger" />
-            Cancelled
-          </span>
-          <span>
-            <span className="mr-1.5 inline-block size-2 rounded-sm bg-personal" />
-            Personal
-          </span>
-          <span>
-            <span className="mr-1.5 inline-block size-2 rounded-sm bg-buffer" />
-            Buffer
-          </span>
-        </div>
-        <div className="mt-2 flex justify-between text-[11px] text-faint">
-          <span>1</span>
-          <span>8</span>
-          <span>15</span>
-          <span>22</span>
-          <span>31</span>
-        </div>
-      </section>
+      <DailySplitChart perDay={splitDays} date={date} today={today} onSelectDay={setDate} />
 
       <section className="overflow-x-auto rounded-[28px] bg-surface p-5 shadow-[0_0_0_1px_rgba(236,234,228,0.08)]">
         <h2 className="text-sm font-medium">Weekly breakdown</h2>
+        <p className="mt-1 text-xs text-muted">
+          Tap a week to open its Deep dive. Open = In Progress or On Hold. Pending = not started.
+        </p>
         <table className="mt-4 w-full min-w-[640px] text-left text-sm">
           <thead className="text-[11px] uppercase tracking-[0.12em] text-faint">
             <tr>
@@ -357,6 +250,7 @@ export function DashboardScreen({ personId }: { personId: string }) {
               <th className="pb-2 font-medium">Range</th>
               <th className="pb-2 font-medium">Done</th>
               <th className="pb-2 font-medium">Open</th>
+              <th className="pb-2 font-medium">Pending</th>
               <th className="pb-2 font-medium">Cancelled</th>
               <th className="pb-2 font-medium">Productive</th>
               <th className="pb-2 font-medium">Personal</th>
@@ -380,16 +274,23 @@ export function DashboardScreen({ personId }: { personId: string }) {
                   wk.days.includes(t.date) &&
                   statuses.find((s) => s.id === t.statusId)?.name === "Cancelled",
               ).length;
+              const pendingWk = mine.filter(
+                (t) =>
+                  wk.days.includes(t.date) &&
+                  statuses.find((s) => s.id === t.statusId)?.name === "Pending",
+              ).length;
               const on = selectedWeek?.label === wk.label;
               return (
                 <tr
                   key={wk.label}
-                  className={cn("border-t border-border", on && "bg-surface-2/60")}
+                  className={cn("cursor-pointer border-t border-border", on && "bg-surface-2/60")}
+                  onClick={() => setDate(wk.start)}
                 >
                   <td className="py-3 font-medium">{wk.label}</td>
                   <td className="py-3 text-muted">{wk.range}</td>
                   <td className="py-3 tabular-nums">{done}</td>
                   <td className="py-3 tabular-nums">{open}</td>
+                  <td className="py-3 tabular-nums text-pending">{pendingWk}</td>
                   <td className="py-3 tabular-nums text-danger">{cancelledWk}</td>
                   <td className="py-3 tabular-nums text-work">{formatHm(tot.productiveMin)}</td>
                   <td className="py-3 tabular-nums text-personal">{formatHm(tot.personalMin)}</td>
@@ -549,13 +450,13 @@ function DayTaskRow({
   const cat = categories.find((c) => c.id === task.categoryId);
   const st = statuses.find((s) => s.id === task.statusId);
   return (
-    <li className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-3 text-sm">
-      <span className="tabular-nums text-muted">
+    <li className="flex flex-col gap-2 border-t border-border py-3 text-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+      <span className="tabular-nums text-xs text-muted sm:text-sm">
         {formatClock(task.start)}
         {task.end ? ` – ${formatClock(task.end)}` : " – now"}
       </span>
-      <span className="min-w-0 flex-1 font-medium">{task.name}</span>
-      <span className="flex gap-1.5">
+      <span className="min-w-0 flex-1 line-clamp-2 font-medium">{task.name}</span>
+      <span className="flex flex-wrap gap-1.5">
         <Chip>{cat?.name}</Chip>
         <Chip className={statusChipClass(st?.name)}>{st?.name}</Chip>
       </span>

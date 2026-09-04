@@ -15,8 +15,11 @@ export function InboxScreen() {
   const markNoticesRead = useDesignStore((s) => s.markNoticesRead);
   const decideAdmin = useDesignStore((s) => s.decideAdmin);
   const decideDepartment = useDesignStore((s) => s.decideDepartment);
-  const me = viewerId(roleView);
-  const viewer = people.find((p) => p.id === me);
+  const drillPersonId = useDesignStore((s) => s.drillPersonId);
+  const me = drillPersonId && isLead ? drillPersonId : viewerId(roleView);
+  const viewingOther = Boolean(drillPersonId && isLead && drillPersonId !== viewerId(roleView));
+  const viewer = people.find((p) => p.id === viewerId(roleView));
+  const focus = people.find((p) => p.id === me);
   const canApprove = viewer?.role === "owner" || viewer?.role === "admin";
   const mine = assignments.filter((a) => a.personId === me && a.state !== "done");
   const teamFeed = isLead ? assignments.filter((a) => a.state !== "done") : [];
@@ -39,9 +42,13 @@ export function InboxScreen() {
     <div className="flex flex-col gap-6 pb-8">
       <header className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-medium tracking-tight">Inbox</h1>
+          <h1 className="font-display text-3xl font-medium tracking-tight">
+            {viewingOther ? `${focus?.name}’s inbox` : "Inbox"}
+          </h1>
           <p className="text-sm text-muted">
-            Open work, Start / End from the team, and access requests. Refresh to pull new items.
+            {viewingOther
+              ? "Start or finish their assigned work. It lands on their tracker."
+              : "Open work, Start / End from the team, and access requests. Refresh to pull new items."}
           </p>
         </div>
         {isLead ? <Button onClick={() => setAssignOpen(true)}>Assign</Button> : null}
@@ -117,7 +124,9 @@ export function InboxScreen() {
       </section>
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium text-muted">Assigned to you</h2>
+        <h2 className="text-sm font-medium text-muted">
+          {viewingOther ? `Assigned to ${focus?.name}` : "Assigned to you"}
+        </h2>
         {mine.length === 0 ? (
           <p className="rounded-xl bg-surface px-4 py-6 text-sm text-muted">No assigned work.</p>
         ) : (
@@ -159,7 +168,7 @@ export function InboxScreen() {
         )}
       </section>
 
-      {isLead ? (
+      {isLead && !viewingOther ? (
         <section className="flex flex-col gap-2">
           <h2 className="text-sm font-medium text-muted">Team assignments</h2>
           <p className="text-xs text-faint">Tap a card to open that person’s tracker.</p>

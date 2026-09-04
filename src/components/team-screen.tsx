@@ -1,8 +1,10 @@
 import { Button, Avatar, Chip } from "@/components/ui";
 import { LedgerStat, engineTasks } from "@/components/day-map";
-import { computeDayTotals, parseHm, type DayTotals } from "@/lib/hour-math";
+import { DailySplitChart, type SplitDay } from "@/components/daily-split";
+import { computeDayTotals, cancelledWorkMinutes, pendingWorkMinutes, parseHm, type DayTotals } from "@/lib/hour-math";
 import { useDesignStore } from "@/lib/design-store";
 import { exportTeamMonth } from "@/lib/export-report";
+import { taskTone } from "@/lib/mock";
 import {
   cn,
   formatHm,
@@ -33,6 +35,7 @@ export function TeamScreen() {
   const people = useDesignStore((s) => s.people);
   const bounds = useDesignStore((s) => s.bounds);
   const categories = useDesignStore((s) => s.categories);
+  const statuses = useDesignStore((s) => s.statuses);
   const setDrill = useDesignStore((s) => s.setDrill);
   const setAssignOpen = useDesignStore((s) => s.setAssignOpen);
   const setInviteOpen = useDesignStore((s) => s.setInviteOpen);
@@ -40,6 +43,7 @@ export function TeamScreen() {
   const promoteAdmin = useDesignStore((s) => s.promoteAdmin);
   const removeMember = useDesignStore((s) => s.removeMember);
   const setCountInTeam = useDesignStore((s) => s.setCountInTeam);
+  const cancelInvite = useDesignStore((s) => s.cancelInvite);
   const date = useDesignStore((s) => s.date);
   const setDate = useDesignStore((s) => s.setDate);
   const companyName = useDesignStore((s) => s.companyName);
@@ -73,8 +77,34 @@ export function TeamScreen() {
   }
 
   const perDay = days.map((iso) => ({ iso, totals: companyDay(iso) }));
+  const countedIds = new Set(counted.map((p) => p.id));
+  const teamTasksOn = (iso: string) =>
+    tasks.filter((t) => t.date === iso && countedIds.has(t.personId));
+  const splitDays: SplitDay[] = perDay.map((d) => {
+    const dayTasks = teamTasksOn(d.iso);
+    const engine = engineTasks(dayTasks, categories, statuses);
+    const opts = { nowMin, isToday: d.iso === today };
+    return {
+      ...d,
+      cancelMin: cancelledWorkMinutes(engine, opts),
+      cancelCount: dayTasks.filter((t) => statuses.find((s) => s.id === t.statusId)?.name === "Cancelled").length,
+      pendingMin: pendingWorkMinutes(engine, opts),
+      pendingCount: dayTasks.filter((t) => statuses.find((s) => s.id === t.statusId)?.name === "Pending").length,
+      workCount: dayTasks.filter((t) => {
+        const cat = categories.find((c) => c.id === t.categoryId);
+        return (
+          taskTone(t, cat) === "work" &&
+          statuses.find((s) => s.id === t.statusId)?.name !== "Cancelled"
+        );
+      }).length,
+      personalCount: dayTasks.filter((t) => {
+        const cat = categories.find((c) => c.id === t.categoryId);
+        return taskTone(t, cat) === "personal";
+      }).length,
+      openCount: dayTasks.filter((t) => t.start && !t.end).length,
+    };
+  });
   const monthTotals = perDay.reduce((acc, d) => addTotals(acc, d.totals), emptyTotals());
-  const maxAwake = Math.max(1, ...perDay.map((d) => d.totals.awakeMin));
 
   const weeks: { label: string; range: string; start: string; end: string; days: string[] }[] = [];
   let cursor = startOfWeekMonday(`${monthKey}-01`);
@@ -184,92 +214,66 @@ export function TeamScreen() {
         <span>Done {done}</span>
       </p>
 
-      <section className="rounded-[28px] bg-surface p-5 shadow-[0_0_0_1px_rgba(236,234,228,0.08)]">
-        <h2 className="text-sm font-medium">Daily split · {monthLabel}</h2>
-        <p className="mt-1 text-xs text-muted">
-          Company stacked hours each calendar day. Click a column to open that date.
-        </p>
-        <div className="mt-6 flex h-44 items-end gap-[3px]">
-          {perDay.map((d) => {
-            const t = d.totals;
-            const h = t.awakeMin ? Math.max(18, (t.awakeMin / maxAwake) * 100) : 4;
-            const pWork = t.awakeMin ? (t.productiveMin / t.awakeMin) * 100 : 0;
-            const pPers = t.awakeMin ? (t.personalMin / t.awakeMin) * 100 : 0;
-            const pBuf = t.awakeMin ? (t.bufferMin / t.awakeMin) * 100 : 0;
-            return (
-              <button
-                key={d.iso}
-                type="button"
-                title={d.iso}
-                className="flex h-full min-w-0 items-end"
-                style={{ flex: "1 1 0" }}
-                onClick={() => setDate(d.iso)}
-              >
-                <span
-                  className="flex w-full flex-col-reverse overflow-hidden rounded-[3px]"
-                  style={{ height: `${h}%` }}
-                >
-                  <span className="w-full bg-buffer" style={{ height: `${pBuf}%` }} />
-                  <span className="w-full bg-personal" style={{ height: `${pPers}%` }} />
-                  <span className="w-full bg-work" style={{ height: `${pWork}%` }} />
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        <div className="mt-2 flex justify-between text-[11px] text-faint">
-          <span>1</span>
-          <span>8</span>
-          <span>15</span>
-          <span>22</span>
-          <span>31</span>
-        </div>
-      </section>
+      <DailySplitChart perDay={splitDays} date={date} today={today} onSelectDay={setDate} />
 
       <section className="overflow-x-auto rounded-[28px] bg-surface p-5 shadow-[0_0_0_1px_rgba(236,234,228,0.08)]">
         <h2 className="text-sm font-medium">Weekly breakdown</h2>
-        <table className="mt-4 w-full min-w-[640px] text-left text-sm">
+        <p className="mt-1 text-xs text-muted">
+          Tap a week for its Deep dive. Open = In Progress or On Hold. Pending = not started.
+        </p>
+        <table className="mt-4 w-full min-w-[720px] text-left text-sm">
           <thead className="text-[11px] uppercase tracking-[0.12em] text-faint">
             <tr>
               <th className="pb-2 font-medium">Week</th>
               <th className="pb-2 font-medium">Range</th>
+              <th className="pb-2 font-medium">Done</th>
+              <th className="pb-2 font-medium">Open</th>
+              <th className="pb-2 font-medium">Pending</th>
+              <th className="pb-2 font-medium">Cancelled</th>
               <th className="pb-2 font-medium">Productive</th>
               <th className="pb-2 font-medium">Personal</th>
               <th className="pb-2 font-medium">Buffer</th>
-              <th className="pb-2 font-medium">Awake</th>
             </tr>
           </thead>
           <tbody>
             {weeks.map((wk) => {
               const tot = wk.days.reduce((acc, iso) => addTotals(acc, companyDay(iso)), emptyTotals());
+              const weekTasks = tasks.filter((t) => wk.days.includes(t.date) && countedIds.has(t.personId));
+              const nameOf = (id: string) => statuses.find((s) => s.id === id)?.name;
+              const doneWk = weekTasks.filter((t) => nameOf(t.statusId) === "Completed").length;
+              const openWk = weekTasks.filter((t) => {
+                const n = nameOf(t.statusId);
+                return n === "In Progress" || n === "On Hold";
+              }).length;
+              const pendingWk = weekTasks.filter((t) => nameOf(t.statusId) === "Pending").length;
+              const cancelWk = weekTasks.filter((t) => nameOf(t.statusId) === "Cancelled").length;
               const on = selectedWeek?.label === wk.label;
               return (
                 <tr
                   key={wk.label}
-                  className={cn("border-t border-border", on && "bg-surface-2/60")}
+                  className={cn("cursor-pointer border-t border-border", on && "bg-surface-2/60")}
+                  onClick={() => setDate(wk.start)}
                 >
-                  <td className="py-3">
-                    <button type="button" className="font-medium" onClick={() => setDate(wk.start)}>
-                      {wk.label}
-                    </button>
-                  </td>
+                  <td className="py-3 font-medium">{wk.label}</td>
                   <td className="py-3 text-muted">{wk.range}</td>
+                  <td className="py-3 tabular-nums">{doneWk}</td>
+                  <td className="py-3 tabular-nums">{openWk}</td>
+                  <td className="py-3 tabular-nums text-pending">{pendingWk}</td>
+                  <td className="py-3 tabular-nums text-danger">{cancelWk}</td>
                   <td className="py-3 tabular-nums text-work">{formatHm(tot.productiveMin)}</td>
                   <td className="py-3 tabular-nums text-personal">{formatHm(tot.personalMin)}</td>
                   <td className="py-3 tabular-nums text-buffer">{formatHm(tot.bufferMin)}</td>
-                  <td className="py-3 tabular-nums">{formatHm(tot.awakeMin)}</td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       </section>
-
       {selectedWeek ? (
         <section>
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
-              <p className="text-[11px] uppercase tracking-[0.16em] text-faint">Daily breakdown</p>
+              <p className="text-[11px] uppercase tracking-[0.16em] text-faint">Deep dive</p>
               <h2 className="font-display text-2xl font-medium tracking-tight">
                 {selectedWeek.label} · {selectedWeek.range}
               </h2>
