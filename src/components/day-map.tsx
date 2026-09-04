@@ -56,6 +56,7 @@ export function AllocatedBar({
   nowMin,
   isToday,
   hideCaption,
+  hideLegend,
 }: {
   tasks: Task[];
   categories: Category[];
@@ -64,6 +65,7 @@ export function AllocatedBar({
   nowMin: number;
   isToday: boolean;
   hideCaption?: boolean;
+  hideLegend?: boolean;
 }) {
   const engine = engineTasks(tasks, categories);
   const bounds = { wake, sleep };
@@ -94,20 +96,22 @@ export function AllocatedBar({
           />
         ))}
       </div>
-      <div className="mt-2 flex flex-wrap gap-4 text-[11px] text-muted">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-work" /> Productive
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-personal" /> Personal / break
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-buffer" /> Buffer
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-danger" /> Cancelled (still counts)
-        </span>
-      </div>
+      {hideLegend ? null : (
+        <div className="mt-2 flex flex-wrap gap-4 text-[11px] text-muted">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-work" /> Productive
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-personal" /> Personal / break
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-buffer" /> Buffer
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-danger" /> Cancelled (still counts)
+          </span>
+        </div>
+      )}
     </div>
   );
 }
@@ -136,69 +140,91 @@ export function LoggedGantt({
   const span = Math.max(1, end - start);
   const rows = tasks.filter((t) => t.start);
 
+  const hours = span / 60;
+  const minWidth = Math.max(560, Math.ceil(hours) * 72);
+
   return (
     <div className="mt-5">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
-        <span className="hidden sm:block sm:w-28 sm:shrink-0" />
-        <div className="min-w-0 flex-1">
-          <HourAxis start={start} end={end} />
-        </div>
-      </div>
       <p className="mb-2 text-[10px] uppercase tracking-[0.16em] text-faint">
         Allocated time — overlaps unioned, personal wins
       </p>
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
-        <p className="text-xs text-muted sm:w-28 sm:shrink-0 sm:truncate">Day union</p>
-        <div className="min-w-0 flex-1">
-          <AllocatedBar
-            tasks={tasks}
-            categories={categories}
-            wake={wake}
-            sleep={sleep}
-            nowMin={nowMin}
-            isToday={isToday}
-            hideCaption
-          />
+      <div className="overflow-x-auto pb-2">
+        <div style={{ minWidth }}>
+          <div className="flex items-center gap-3">
+            <span className="w-28 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <HourAxis start={start} end={end} />
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <p className="w-28 shrink-0 truncate text-xs text-muted">Day union</p>
+            <div className="min-w-0 flex-1">
+              <AllocatedBar
+                tasks={tasks}
+                categories={categories}
+                wake={wake}
+                sleep={sleep}
+                nowMin={nowMin}
+                isToday={isToday}
+                hideCaption
+                hideLegend
+              />
+            </div>
+          </div>
+          <p className="mt-5 mb-2 text-[10px] uppercase tracking-[0.16em] text-faint">
+            Logged blocks — same clock as the bar above
+          </p>
+          <div className="flex flex-col gap-1.5">
+            {rows.map((task) => {
+              const cat = categories.find((c) => c.id === task.categoryId);
+              const iv = spanForTask(task.start, task.end, { nowMin, isToday });
+              if (!iv) return null;
+              const left = ((iv.start - start) / span) * 100;
+              const rawWidth = ((iv.end - iv.start) / span) * 100;
+              const clampedLeft = Math.min(100, Math.max(0, left));
+              const width = Math.max(1.2, Math.min(100 - clampedLeft, rawWidth));
+              const tone = taskTone(task, cat);
+              const cancelled = statuses?.find((s) => s.id === task.statusId)?.name === "Cancelled";
+              return (
+                <div key={task.id} className="flex items-center gap-3">
+                  <p className="w-28 shrink-0 truncate text-xs text-muted">{task.name}</p>
+                  <div className="relative h-4 min-w-0 flex-1 rounded-md bg-surface-2">
+                    <span
+                      className={cn(
+                        "absolute top-0 h-4 rounded-md",
+                        cancelled
+                          ? "bg-danger"
+                          : tone === "work"
+                            ? "bg-work"
+                            : tone === "personal"
+                              ? "bg-personal"
+                              : "bg-buffer",
+                      )}
+                      style={{
+                        left: `${clampedLeft}%`,
+                        width: `${width}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
-      <p className="mt-5 mb-2 text-[10px] uppercase tracking-[0.16em] text-faint">
-        Logged blocks — same clock as the bar above
-      </p>
-      <div className="flex flex-col gap-1.5">
-        {rows.map((task) => {
-          const cat = categories.find((c) => c.id === task.categoryId);
-          const iv = spanForTask(task.start, task.end, { nowMin, isToday });
-          if (!iv) return null;
-          const left = ((iv.start - start) / span) * 100;
-          const rawWidth = ((iv.end - iv.start) / span) * 100;
-          const clampedLeft = Math.min(100, Math.max(0, left));
-          const width = Math.max(1.2, Math.min(100 - clampedLeft, rawWidth));
-          const tone = taskTone(task, cat);
-          const cancelled = statuses?.find((s) => s.id === task.statusId)?.name === "Cancelled";
-          return (
-            <div key={task.id} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
-              <p className="line-clamp-2 text-xs text-muted sm:w-28 sm:shrink-0 sm:truncate">{task.name}</p>
-              <div className="relative h-4 min-w-0 flex-1 rounded-md bg-surface-2">
-                <span
-                  className={cn(
-                    "absolute top-0 h-4 rounded-md",
-                    cancelled
-                      ? "bg-danger"
-                      : tone === "work"
-                        ? "bg-work"
-                        : tone === "personal"
-                          ? "bg-personal"
-                          : "bg-buffer",
-                  )}
-                  style={{
-                    left: `${clampedLeft}%`,
-                    width: `${width}%`,
-                  }}
-                />
-              </div>
-            </div>
-          );
-        })}
+      <div className="mt-2 flex flex-wrap gap-4 text-[11px] text-muted">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="size-2 rounded-full bg-work" /> Productive
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="size-2 rounded-full bg-personal" /> Personal / break
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="size-2 rounded-full bg-buffer" /> Buffer
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="size-2 rounded-full bg-danger" /> Cancelled (still counts)
+        </span>
       </div>
     </div>
   );
