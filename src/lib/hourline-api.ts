@@ -239,6 +239,7 @@ async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapsh
   await sql`alter table tasks add column if not exists kind text`;
   await sql`alter table tasks add column if not exists edited_by text`;
   await sql`alter table day_bounds add column if not exists edited_by text`;
+  await sql`alter table day_bounds add column if not exists day_status text not null default 'working'`;
   for (const def of DEFAULT_CATEGORIES) {
     await sql`
       update categories set kind = ${def.kind}
@@ -305,10 +306,10 @@ async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapsh
         edited_by: string | null;
       }>`select * from tasks where person_id = ${member.user_id}`;
   const boundRows = lead
-    ? await sql<{ person_id: string; date: string; wake: string | null; sleep: string | null; edited_by: string | null }>`
+    ? await sql<{ person_id: string; date: string; wake: string | null; sleep: string | null; edited_by: string | null; day_status: string | null }>`
         select * from day_bounds where person_id in (select user_id from members where company_id = ${member.company_id})
       `
-    : await sql<{ person_id: string; date: string; wake: string | null; sleep: string | null; edited_by: string | null }>`
+    : await sql<{ person_id: string; date: string; wake: string | null; sleep: string | null; edited_by: string | null; day_status: string | null }>`
         select * from day_bounds where person_id = ${member.user_id}
       `;
   const catRows = await sql<Category>`select id, name, kind, builtin from categories where company_id = ${member.company_id}`;
@@ -368,6 +369,7 @@ async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapsh
       date: String(b.date),
       wake: b.wake,
       sleep: b.sleep,
+      dayStatus: (b.day_status as DayBound["dayStatus"]) || "working",
       editedBy: b.edited_by || undefined,
     })),
     categories: catRows,
@@ -498,25 +500,33 @@ export const deleteTaskFn = createServerFn({ method: "POST" })
 
 export const setBoundFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((input: { personId: string; date: string; wake?: string | null; sleep?: string | null }) => input)
+  .validator((input: {
+      personId: string;
+      date: string;
+      wake?: string | null;
+      sleep?: string | null;
+      dayStatus?: DayBound["dayStatus"];
+    }) => input)
   .handler(async ({ context, data }) => {
     const { sql, member, snap } = await forUser(context.userId);
     if (!member) return snap;
     if (!isLead(member.role) && data.personId !== member.user_id) return snap;
     const cur = (
-      await sql<{ wake: string | null; sleep: string | null }>`
-        select wake, sleep from day_bounds where person_id = ${data.personId} and date = ${data.date}
+      await sql<{ wake: string | null; sleep: string | null; day_status: string | null }>`
+        select wake, sleep, day_status from day_bounds where person_id = ${data.personId} and date = ${data.date}
       `
     )[0];
     const wake = data.wake !== undefined ? data.wake : (cur?.wake ?? null);
     const sleep = data.sleep !== undefined ? data.sleep : (cur?.sleep ?? null);
+    const dayStatus = data.dayStatus !== undefined ? data.dayStatus : (cur?.day_status ?? "working");
     const editedBy = data.personId !== member.user_id ? member.name : null;
     await sql`
-      insert into day_bounds (person_id, date, wake, sleep, edited_by)
-      values (${data.personId}, ${data.date}, ${wake}, ${sleep}, ${editedBy})
+      insert into day_bounds (person_id, date, wake, sleep, day_status, edited_by)
+      values (${data.personId}, ${data.date}, ${wake}, ${sleep}, ${dayStatus}, ${editedBy})
       on conflict (person_id, date) do update set
         wake = excluded.wake,
         sleep = excluded.sleep,
+        day_status = excluded.day_status,
         edited_by = excluded.edited_by
     `;
     if (sleep) {
@@ -525,6 +535,37 @@ export const setBoundFn = createServerFn({ method: "POST" })
         update tasks set end_hm = ${sleep}, status_id = ${done}
         where person_id = ${data.personId} and date = ${data.date} and end_hm is null
           and status_id = ${`${member.company_id}:prog`}
+      `;
+    }
+    return loadSnapshot(sql, member);
+  });
+
+export const setAwayRangeFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: { personId: string; start: string; end: string; dayStatus: NonNullable<DayBound["dayStatus"]> }) => input)
+  .handler(async ({ context, data }) => {
+    const { sql, member, snap } = await forUser(context.userId);
+    if (!member) return snap;
+    if (!isLead(member.role) && data.personId !== member.user_id) return snap;
+    const a = data.start <= data.end ? data.start : data.end;
+    const b = data.start <= data.end ? data.end : data.start;
+    const dates: string[] = [];
+    const cursor = new Date(`${a}T12:00:00`);
+    const last = new Date(`${b}T12:00:00`);
+    while (cursor <= last) {
+      dates.push(
+        `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(cursor.getDate()).padStart(2, "0")}`,
+      );
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    const editedBy = data.personId !== member.user_id ? member.name : null;
+    for (const date of dates.slice(0, 62)) {
+      await sql`
+        insert into day_bounds (person_id, date, wake, sleep, day_status, edited_by)
+        values (${data.personId}, ${date}, ${null}, ${null}, ${data.dayStatus}, ${editedBy})
+        on conflict (person_id, date) do update set
+          day_status = excluded.day_status,
+          edited_by = excluded.edited_by
       `;
     }
     return loadSnapshot(sql, member);

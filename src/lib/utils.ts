@@ -69,3 +69,16 @@ export function startOfWeekMonday(iso: string): Date {
 export function isoFromDate(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
+
+export function eachIso(from: string, to: string): string[] {
+  const a = from <= to ? from : to;
+  const b = from <= to ? to : from;
+  const out: string[] = [];
+  const d = new Date(`${a}T12:00:00`);
+  const end = new Date(`${b}T12:00:00`);
+  while (d <= end) {
+    out.push(isoFromDate(d));
+    d.setDate(d.getDate() + 1);
+  }
+  return out;
+}

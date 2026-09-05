@@ -1,4 +1,4 @@
-import { computeDayTotals, parseHm, type DayTotals } from "@/lib/hour-math";
+import { computeDayTotals, parseHm, withDayStatus, type DayTotals } from "@/lib/hour-math";
 import type { Category, Person, Task } from "@/lib/mock";
 import type { DayBound } from "@/lib/design-store";
 import { formatHm, monthDays, nowHm, todayIso } from "@/lib/utils";
@@ -35,10 +35,13 @@ function totalsOn(
 ): DayTotals {
   const dayTasks = tasks.filter((t) => t.personId === personId && t.date === iso);
   const bound = bounds.find((b) => b.personId === personId && b.date === iso);
-  return computeDayTotals(
-    engineTasks(dayTasks, categories),
-    { wake: bound?.wake ?? null, sleep: bound?.sleep ?? null },
-    { nowMin: parseHm(nowHm()), isToday: iso === todayIso() },
+  return withDayStatus(
+    computeDayTotals(
+      engineTasks(dayTasks, categories),
+      { wake: bound?.wake ?? null, sleep: bound?.sleep ?? null },
+      { nowMin: parseHm(nowHm()), isToday: iso === todayIso() },
+    ),
+    bound?.dayStatus,
   );
 }
 
@@ -117,9 +120,10 @@ export function exportPersonMonth(opts: {
   const month = rows.reduce(add, empty());
   if (opts.kind === "csv") {
     const csv = toCsv([
-      ["Date", "Productive", "Personal", "Buffer", "Awake"],
+      ["Date", "Status", "Productive", "Personal", "Buffer", "Awake"],
       ...days.map((iso, i) => [
         iso,
+        opts.bounds.find((b) => b.personId === opts.person.id && b.date === iso)?.dayStatus || "working",
         formatHm(rows[i].productiveMin),
         formatHm(rows[i].personalMin),
         formatHm(rows[i].bufferMin),

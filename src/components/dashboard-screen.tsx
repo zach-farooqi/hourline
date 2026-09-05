@@ -7,6 +7,7 @@ import {
   cancelledWorkMinutes,
   pendingWorkMinutes,
   parseHm,
+  withDayStatus,
   type DayTotals,
 } from "@/lib/hour-math";
 import { useDesignStore } from "@/lib/design-store";
@@ -59,10 +60,13 @@ export function DashboardScreen({ personId }: { personId: string }) {
   function totalsOn(iso: string): DayTotals {
     const dayTasks = mine.filter((t) => t.date === iso);
     const bound = bounds.find((b) => b.personId === personId && b.date === iso);
-    return computeDayTotals(
-      engineTasks(dayTasks, categories, statuses),
-      { wake: bound?.wake ?? null, sleep: bound?.sleep ?? null },
-      { nowMin, isToday: iso === today },
+    return withDayStatus(
+      computeDayTotals(
+        engineTasks(dayTasks, categories, statuses),
+        { wake: bound?.wake ?? null, sleep: bound?.sleep ?? null },
+        { nowMin, isToday: iso === today },
+      ),
+      bound?.dayStatus,
     );
   }
 
@@ -131,6 +135,7 @@ export function DashboardScreen({ personId }: { personId: string }) {
     workCount: productiveCountOn(d.iso),
     personalCount: personalCountOn(d.iso),
     openCount: openCountOn(d.iso),
+    dayStatus: bounds.find((b) => b.personId === personId && b.date === d.iso)?.dayStatus,
   }));
   const monthTotals = perDay.reduce((acc, d) => addTotals(acc, d.totals), emptyTotals());
   const monthTasks = mine.filter((t) => t.date.startsWith(`${year}-${String(month).padStart(2, "0")}`));
@@ -248,6 +253,7 @@ export function DashboardScreen({ personId }: { personId: string }) {
             <tr>
               <th className="pb-2 font-medium">Week</th>
               <th className="pb-2 font-medium">Range</th>
+              <th className="pb-2 font-medium">Away</th>
               <th className="pb-2 font-medium">Done</th>
               <th className="pb-2 font-medium">Open</th>
               <th className="pb-2 font-medium">Pending</th>
@@ -260,6 +266,10 @@ export function DashboardScreen({ personId }: { personId: string }) {
           <tbody>
             {weeks.map((wk) => {
               const tot = wk.days.reduce((acc, iso) => addTotals(acc, totalsOn(iso)), emptyTotals());
+              const awayWk = wk.days.filter((iso) => {
+                const st = bounds.find((b) => b.personId === personId && b.date === iso)?.dayStatus;
+                return st === "off" || st === "vacation";
+              }).length;
               const done = mine.filter(
                 (t) =>
                   wk.days.includes(t.date) &&
@@ -288,6 +298,7 @@ export function DashboardScreen({ personId }: { personId: string }) {
                 >
                   <td className="py-3 font-medium">{wk.label}</td>
                   <td className="py-3 text-muted">{wk.range}</td>
+                  <td className="py-3 tabular-nums">{awayWk}</td>
                   <td className="py-3 tabular-nums">{done}</td>
                   <td className="py-3 tabular-nums">{open}</td>
                   <td className="py-3 tabular-nums text-pending">{pendingWk}</td>

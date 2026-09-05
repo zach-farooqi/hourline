@@ -82,11 +82,14 @@ export type Notice = {
   relatedPersonId?: string;
 };
 
+export type DayStatus = "working" | "half" | "off" | "vacation";
+
 export type DayBound = {
   personId: string;
   date: string;
   wake: string | null;
   sleep: string | null;
+  dayStatus?: DayStatus;
   editedBy?: string;
 };
 

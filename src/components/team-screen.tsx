@@ -1,10 +1,11 @@
 import { Button, Avatar, Chip } from "@/components/ui";
 import { LedgerStat, engineTasks } from "@/components/day-map";
 import { DailySplitChart, type SplitDay } from "@/components/daily-split";
-import { computeDayTotals, cancelledWorkMinutes, pendingWorkMinutes, parseHm, type DayTotals } from "@/lib/hour-math";
+import { computeDayTotals, cancelledWorkMinutes, pendingWorkMinutes, parseHm, withDayStatus, type DayTotals } from "@/lib/hour-math";
 import { useDesignStore } from "@/lib/design-store";
 import { exportTeamMonth } from "@/lib/export-report";
 import { taskTone } from "@/lib/mock";
+import { dayStatusLabel } from "@/lib/day-status";
 import {
   cn,
   formatHm,
@@ -65,10 +66,13 @@ export function TeamScreen() {
   function personDay(personId: string, iso: string): DayTotals {
     const dayTasks = tasks.filter((t) => t.personId === personId && t.date === iso);
     const bound = bounds.find((b) => b.personId === personId && b.date === iso);
-    return computeDayTotals(
-      engineTasks(dayTasks, categories),
-      { wake: bound?.wake ?? null, sleep: bound?.sleep ?? null },
-      { nowMin, isToday: iso === today },
+    return withDayStatus(
+      computeDayTotals(
+        engineTasks(dayTasks, categories),
+        { wake: bound?.wake ?? null, sleep: bound?.sleep ?? null },
+        { nowMin, isToday: iso === today },
+      ),
+      bound?.dayStatus,
     );
   }
 
@@ -144,7 +148,7 @@ export function TeamScreen() {
     const dayTasks = tasks.filter((t) => t.personId === p.id && t.date === date);
     const open = dayTasks.filter((t) => !t.end).length;
     const done = dayTasks.filter((t) => Boolean(t.end)).length;
-    return { person: p, totals, open, done };
+    return { person: p, totals, open, done, status: bounds.find((b) => b.personId === p.id && b.date === date)?.dayStatus };
   });
 
   const byDept = new Map<string, { productive: number; people: number }>();
@@ -340,7 +344,7 @@ export function TeamScreen() {
         <p className="text-xs text-muted">
           Open a name for their tracker. Team hours toggle includes them in the charts above.
         </p>
-        {personHours.map(({ person, totals, open: o, done: d }) => (
+        {personHours.map(({ person, totals, open: o, done: d, status }) => (
           <div
             key={person.id}
             className={cn(
@@ -362,6 +366,7 @@ export function TeamScreen() {
                 </span>
                 <span className="block text-xs text-muted">
                   {person.department} · {formatHm(totals.productiveMin)} this day
+                  {status && status !== "working" ? ` · ${dayStatusLabel(status)}` : ""}
                   {d || o ? ` · ${d} ended · ${o} open` : ""}
                 </span>
               </span>

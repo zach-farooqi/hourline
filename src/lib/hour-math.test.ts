@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { computeDayTotals, parseHm, type DayTask } from "./hour-math.ts";
+import { computeDayTotals, parseHm, withDayStatus, type DayTask } from "./hour-math.ts";
 
 const specTasks: DayTask[] = [
   { categoryKind: "work", status: "Completed", start: "10:00", end: "14:00" },
@@ -134,5 +134,18 @@ describe("hour math", () => {
       { nowMin: parseHm("01:00"), isToday: true },
     );
     assert.equal(totals.productiveMin, 3 * 60);
+  });
+
+  it("off and vacation zero the day even if wake and work exist", () => {
+    const raw = computeDayTotals(
+      specTasks,
+      { wake: "08:00", sleep: "22:00" },
+      { nowMin: parseHm("22:00"), isToday: false },
+    );
+    const off = withDayStatus(raw, "off");
+    assert.equal(off.productiveMin, 0);
+    assert.equal(off.awakeMin, 0);
+    const half = withDayStatus(raw, "half");
+    assert.equal(half.productiveMin, raw.productiveMin);
   });
 });

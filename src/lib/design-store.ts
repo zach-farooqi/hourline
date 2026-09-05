@@ -37,6 +37,7 @@ import {
   saveTaskFn,
   sendMessageFn,
   setBoundFn,
+  setAwayRangeFn,
   setCategoryKindFn,
   renameCategoryFn,
   setCountInTeamFn,
@@ -90,7 +91,13 @@ type DesignState = {
   resumeTask: (id: string) => void;
   upsertTask: (task: Task) => void;
   deleteTask: (id: string) => void;
-  setBound: (personId: string, date: string, patch: Partial<Pick<DayBound, "wake" | "sleep">>) => void;
+  setBound: (personId: string, date: string, patch: Partial<Pick<DayBound, "wake" | "sleep" | "dayStatus">>) => void;
+  setAwayRange: (
+    personId: string,
+    start: string,
+    end: string,
+    dayStatus: NonNullable<DayBound["dayStatus"]>,
+  ) => void;
   addCategory: (name: string, kind: CategoryKind) => string | null;
   setCategoryKind: (id: string, kind: CategoryKind) => void;
   renameCategory: (id: string, name: string) => string | null;
@@ -251,9 +258,9 @@ export const useDesignStore = create<DesignState>((set, get) => ({
   },
   setBound: (personId, date, patch) => {
     const idx = get().bounds.findIndex((b) => b.personId === personId && b.date === date);
-    const nextBounds =
+    const nextBounds: DayBound[] =
       idx === -1
-        ? [...get().bounds, { personId, date, wake: null, sleep: null, ...patch }]
+        ? [...get().bounds, { personId, date, wake: null, sleep: null, dayStatus: "working", ...patch }]
         : get().bounds.map((b, i) => (i === idx ? { ...b, ...patch } : b));
     let tasks = get().tasks;
     if (patch.sleep) {
@@ -267,6 +274,31 @@ export const useDesignStore = create<DesignState>((set, get) => ({
     }
     set({ bounds: nextBounds, tasks });
     void setBoundFn({ data: { personId, date, ...patch } }).then((snap) => get().applySnap(snap));
+  },
+  setAwayRange: (personId, start, end, dayStatus) => {
+    const a = start <= end ? start : end;
+    const b = start <= end ? end : start;
+    const dates: string[] = [];
+    const cursor = new Date(`${a}T12:00:00`);
+    const last = new Date(`${b}T12:00:00`);
+    while (cursor <= last) {
+      dates.push(
+        `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(cursor.getDate()).padStart(2, "0")}`,
+      );
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    set({
+      bounds: dates.reduce((list: DayBound[], date) => {
+        const idx = list.findIndex((x) => x.personId === personId && x.date === date);
+        if (idx === -1) {
+          return [...list, { personId, date, wake: null, sleep: null, dayStatus }];
+        }
+        return list.map((x, i) => (i === idx ? { ...x, dayStatus } : x));
+      }, get().bounds),
+    });
+    void setAwayRangeFn({ data: { personId, start: a, end: b, dayStatus } }).then((snap) =>
+      get().applySnap(snap),
+    );
   },
   addCategory: (name, kind) => {
     const trimmed = name.trim();

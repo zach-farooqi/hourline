@@ -2,6 +2,7 @@ import { useState } from "react";
 import { formatHm } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import type { DayTotals } from "@/lib/hour-math";
+import { dayStatusLabel, dayStatusMarkClass } from "@/lib/day-status";
 
 export type SplitDay = {
   iso: string;
@@ -13,6 +14,7 @@ export type SplitDay = {
   workCount: number;
   personalCount: number;
   openCount: number;
+  dayStatus?: string;
 };
 
 type Part = "work" | "personal" | "buffer" | "cancelled" | "pending";
@@ -79,6 +81,8 @@ export function DailySplitChart({
             <span className="ml-3 text-pending">
               Pending {formatHm(hoverDay.pendingMin)} · {tasksLabel(hoverDay.pendingCount)}
             </span>
+          ) : hoverDay.dayStatus && hoverDay.dayStatus !== "working" ? (
+            <span className="ml-3">{dayStatusLabel(hoverDay.dayStatus)}</span>
           ) : (
             <span className="ml-3 text-muted">Hover a color on the bar</span>
           )}
@@ -105,10 +109,15 @@ export function DailySplitChart({
             <button
               key={d.iso}
               type="button"
-              className={cn("flex h-full min-w-0 items-end", d.iso === date && "opacity-100")}
+              className={cn("flex h-full min-w-0 flex-col items-center justify-end gap-1", d.iso === date && "opacity-100")}
               style={{ flex: "1 1 0" }}
               onClick={() => onSelectDay(d.iso)}
             >
+              {d.dayStatus && d.dayStatus !== "working" ? (
+                <span className={cn("h-1.5 w-1.5 rounded-full", dayStatusMarkClass(d.dayStatus))} />
+              ) : (
+                <span className="h-1.5 w-1.5" />
+              )}
               <span
                 className="relative flex w-full flex-col-reverse overflow-hidden rounded-[3px]"
                 style={{ height: `${h}%` }}
@@ -167,6 +176,18 @@ export function DailySplitChart({
         <span>
           <span className="mr-1.5 inline-block size-2 rounded-sm bg-buffer" />
           Buffer
+        </span>
+        <span>
+          <span className="mr-1.5 inline-block size-2 rounded-sm bg-away-half" />
+          Half
+        </span>
+        <span>
+          <span className="mr-1.5 inline-block size-2 rounded-sm bg-away-off" />
+          Off
+        </span>
+        <span>
+          <span className="mr-1.5 inline-block size-2 rounded-sm bg-away-vac" />
+          Vacation
         </span>
       </div>
       <div className="mt-2 flex justify-between text-[11px] text-faint">

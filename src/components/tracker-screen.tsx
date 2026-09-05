@@ -4,8 +4,9 @@ import { LedgerStat, LoggedGantt, engineTasks } from "@/components/day-map";
 import { DayCalendar } from "@/components/day-calendar";
 import { Button, Chip, statusChipClass } from "@/components/ui";
 import { CategoryMenu, MenuOpenScope, StatusMenu } from "@/components/category-menu";
-import { computeDayTotals, parseHm, spanForTask } from "@/lib/hour-math";
+import { computeDayTotals, parseHm, spanForTask, withDayStatus } from "@/lib/hour-math";
 import { taskTone, type CategoryKind, type Task } from "@/lib/mock";
+import { DAY_STATUS_OPTIONS, dayStatusOf } from "@/lib/day-status";
 import { useDesignStore } from "@/lib/design-store";
 import { cn, formatClock, formatHm, nowHm, todayIso } from "@/lib/utils";
 
@@ -37,6 +38,7 @@ export function TrackerScreen({ personId }: { personId: string }) {
   const resumeTask = useDesignStore((s) => s.resumeTask);
   const upsertTask = useDesignStore((s) => s.upsertTask);
   const setBound = useDesignStore((s) => s.setBound);
+  const setAwayRange = useDesignStore((s) => s.setAwayRange);
   const promoteAdmin = useDesignStore((s) => s.promoteAdmin);
   const isLead = useDesignStore((s) => s.isLead);
   const meId = useDesignStore((s) => s.meId);
@@ -57,13 +59,16 @@ export function TrackerScreen({ personId }: { personId: string }) {
     [statuses],
   );
   const engine = engineTasks(dayTasks, categories);
-  const totals = useMemo(
+  const rawTotals = useMemo(
     () =>
       computeDayTotals(engine, { wake, sleep }, { nowMin, isToday }),
     [engine, wake, sleep, nowMin, isToday],
   );
+  const dayStatus = dayStatusOf(bound?.dayStatus);
+  const totals = withDayStatus(rawTotals, dayStatus);
   const [editing, setEditing] = useState<Task | null>(null);
   const [calOpen, setCalOpen] = useState(false);
+  const [rangeEnd, setRangeEnd] = useState(date);
   const viewingOther = isLead && personId !== meId;
   const taskCategories = categories.filter((c) => c.kind !== "wake" && c.kind !== "sleep");
 
@@ -183,6 +188,71 @@ export function TrackerScreen({ personId }: { personId: string }) {
       {bound?.editedBy ? (
         <p className="text-xs text-muted">Wake / sleep last edited by {bound.editedBy}</p>
       ) : null}
+
+      <section className="rounded-[28px] bg-surface p-4 shadow-[0_0_0_1px_rgba(236,234,228,0.08)]">
+        <h2 className="text-sm font-medium">Day type</h2>
+        <p className="mt-1 text-xs text-muted">
+          Off and Vacation keep hours at 0. Half day is a label — logged time still counts.
+        </p>
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {DAY_STATUS_OPTIONS.map((opt) => {
+            const on = dayStatus === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setBound(personId, date, { dayStatus: opt.id })}
+                className={cn(
+                  "min-h-11 rounded-full px-3 text-sm",
+                  on ? "bg-accent text-accent-fg" : "bg-surface-2 text-muted",
+                )}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+        {dayStatus === "off" || dayStatus === "vacation" ? (
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
+            <label className="flex-1 text-xs text-muted">
+              From
+              <input
+                type="date"
+                value={date}
+                readOnly
+                className="mt-1 h-11 w-full rounded-full bg-surface-2 px-3 text-sm text-fg"
+              />
+            </label>
+            <label className="flex-1 text-xs text-muted">
+              To
+              <input
+                type="date"
+                value={rangeEnd}
+                onChange={(e) => setRangeEnd(e.target.value)}
+                className="mt-1 h-11 w-full rounded-full bg-surface-2 px-3 text-sm text-fg"
+              />
+            </label>
+            <button
+              type="button"
+              className="h-11 rounded-full bg-surface-2 px-4 text-sm"
+              onClick={() => setAwayRange(personId, date, rangeEnd || date, dayStatus)}
+            >
+              Apply to range
+            </button>
+          </div>
+        ) : null}
+        {dayStatus === "off" ? (
+          <p className="mt-3 text-sm text-away-off">Off — this date is 0 hours. Wake is not required.</p>
+        ) : null}
+        {dayStatus === "vacation" ? (
+          <p className="mt-3 text-sm text-away-vac">Vacation — these dates stay 0 hours.</p>
+        ) : null}
+        {dayStatus === "half" ? (
+          <p className="mt-3 text-sm text-away-half">
+            Half day — log Wake and real tasks. Hours are whatever you worked.
+          </p>
+        ) : null}
+      </section>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <LedgerStat label="Productive" value={formatHm(totals.productiveMin)} tone="work" />

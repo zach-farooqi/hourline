@@ -21,6 +21,9 @@
   --color-status-hold: #8b7364;
   --color-status-pend: #6e6b64;
   --color-pending: #d8d4cb;
+  --color-away-half: #8a7eb0;
+  --color-away-off: #b07a6a;
+  --color-away-vac: #4f8aa8;
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Newsreader", Georgia, "Times New Roman", serif;
   --radius-sm: 8px;

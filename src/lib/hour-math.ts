@@ -246,3 +246,16 @@ export function awakeSpan(
   const { work, personal } = collectKinds(tasks, opts);
   return awakeWindow(bounds, work, personal, opts);
 }
+
+export function withDayStatus(totals: DayTotals, status?: string | null): DayTotals {
+  if (status === "off" || status === "vacation") {
+    return {
+      awakeMin: 0,
+      productiveMin: 0,
+      personalMin: 0,
+      bufferMin: 0,
+      sleepMissing: false,
+    };
+  }
+  return totals;
+}
