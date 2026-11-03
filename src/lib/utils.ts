@@ -82,3 +82,12 @@ export function eachIso(from: string, to: string): string[] {
   }
   return out;
 }
+
+export const LEDGER_YEARS = [2026, 2027, 2028, 2029, 2030];
+
+export function daysInScope(year: number, month: number, span: "month" | "year"): string[] {
+  if (span === "year") {
+    return Array.from({ length: 12 }, (_, i) => monthDays(year, i + 1)).flat();
+  }
+  return monthDays(year, month);
+}

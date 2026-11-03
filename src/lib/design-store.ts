@@ -58,6 +58,7 @@ type DesignState = {
   isLead: boolean;
   roleView: RoleView;
   date: string;
+  ledgerSpan: "month" | "year";
   tab: AppTab;
   drillPersonId: string | null;
   assignOpen: boolean;
@@ -79,6 +80,7 @@ type DesignState = {
   hydrate: () => Promise<void>;
   applySnap: (snap: HourlineSnapshot) => void;
   setDate: (date: string) => void;
+  setLedgerSpan: (span: "month" | "year") => void;
   setTab: (tab: AppTab) => void;
   setDrill: (id: string | null) => void;
   openTrackerFor: (personId: string) => void;
@@ -171,6 +173,7 @@ export const useDesignStore = create<DesignState>((set, get) => ({
   isLead: false,
   roleView: "employee",
   date: todayIso(),
+  ledgerSpan: "month",
   tab: "dashboard",
   drillPersonId: null,
   assignOpen: false,
@@ -200,6 +203,7 @@ export const useDesignStore = create<DesignState>((set, get) => ({
     }
   },
   setDate: (date) => set({ date }),
+  setLedgerSpan: (ledgerSpan) => set({ ledgerSpan }),
   setTab: (tab) =>
     set({
       tab,

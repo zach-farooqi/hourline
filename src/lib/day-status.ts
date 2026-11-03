@@ -13,6 +13,7 @@ export function dayStatusOf(value?: string | null): DayStatus {
 }
 
 export function dayStatusMarkClass(status?: string | null): string {
+  if (status === "working") return "bg-away-work";
   if (status === "half") return "bg-away-half";
   if (status === "off") return "bg-away-off";
   if (status === "vacation") return "bg-away-vac";

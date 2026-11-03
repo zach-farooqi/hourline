@@ -127,6 +127,7 @@ export function TrackerScreen({ personId }: { personId: string }) {
       </header>
       {calOpen ? (
         <DayCalendar
+          personId={personId}
           value={date}
           onChange={(iso) => {
             setDate(iso);

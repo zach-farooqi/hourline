@@ -11,7 +11,7 @@ import { InviteDialog } from "@/components/invite-dialog";
 import { DownloadMenu } from "@/components/download-menu";
 import { Avatar } from "@/components/ui";
 import { useDesignStore, type AppTab } from "@/lib/design-store";
-import { cn } from "@/lib/utils";
+import { cn, LEDGER_YEARS } from "@/lib/utils";
 import { RedirectToSignIn } from "@/lib/auth/gates";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 
@@ -41,6 +41,8 @@ export function AppShell() {
   const people = useDesignStore((s) => s.people);
   const date = useDesignStore((s) => s.date);
   const setDate = useDesignStore((s) => s.setDate);
+  const ledgerSpan = useDesignStore((s) => s.ledgerSpan);
+  const setLedgerSpan = useDesignStore((s) => s.setLedgerSpan);
   const [downloadOpen, setDownloadOpen] = useState(false);
   const [sessionStuck, setSessionStuck] = useState(false);
 
@@ -80,6 +82,26 @@ export function AppShell() {
   const trackerId = isLead && drillPersonId ? drillPersonId : meId;
   const [year, month] = (date || "2026-08-25").split("-").map(Number);
   const ledger = tab === "today" || tab === "dashboard" || tab === "team";
+
+  function pickMonth(value: string) {
+    if (value === "all") {
+      setLedgerSpan("year");
+      return;
+    }
+    setLedgerSpan("month");
+    const m = Number(value);
+    const day = Number((date || "").slice(8)) || 1;
+    const last = new Date(year, m, 0).getDate();
+    setDate(`${year}-${String(m).padStart(2, "0")}-${String(Math.min(day, last)).padStart(2, "0")}`);
+  }
+
+  function pickYear(value: string) {
+    const y = Number(value);
+    const m = month || 1;
+    const day = Number((date || "").slice(8)) || 1;
+    const last = new Date(y, m, 0).getDate();
+    setDate(`${y}-${String(m).padStart(2, "0")}-${String(Math.min(day, last)).padStart(2, "0")}`);
+  }
 
   if (isPending) {
     return (
@@ -170,13 +192,12 @@ export function AppShell() {
             {ledger ? (
               <>
                 <select
-                  value={month}
-                  onChange={(e) =>
-                    setDate(`${year}-${String(e.target.value).padStart(2, "0")}-01`)
-                  }
+                  value={ledgerSpan === "year" ? "all" : month}
+                  onChange={(e) => pickMonth(e.target.value)}
                   className="hidden h-10 rounded-full bg-surface px-3 pr-8 text-sm sm:block"
                   aria-label="Month"
                 >
+                  <option value="all">All months</option>
                   {Array.from({ length: 12 }, (_, i) => (
                     <option key={i + 1} value={i + 1}>
                       {new Date(2000, i, 1).toLocaleDateString("en-US", { month: "long" })}
@@ -185,11 +206,11 @@ export function AppShell() {
                 </select>
                 <select
                   value={year}
-                  onChange={(e) => setDate(`${e.target.value}-${String(month).padStart(2, "0")}-01`)}
+                  onChange={(e) => pickYear(e.target.value)}
                   className="hidden h-10 rounded-full bg-surface px-3 pr-8 text-sm sm:block"
                   aria-label="Year"
                 >
-                  {[2025, 2026, 2027].map((yr) => (
+                  {LEDGER_YEARS.map((yr) => (
                     <option key={yr}>{yr}</option>
                   ))}
                 </select>
@@ -224,13 +245,12 @@ export function AppShell() {
         {ledger ? (
           <div className="mx-auto flex max-w-[1180px] gap-2 px-4 pb-2.5 sm:hidden sm:px-8">
             <select
-              value={month}
-              onChange={(e) =>
-                setDate(`${year}-${String(e.target.value).padStart(2, "0")}-01`)
-              }
+              value={ledgerSpan === "year" ? "all" : month}
+              onChange={(e) => pickMonth(e.target.value)}
               className="h-11 min-h-11 flex-1 rounded-full bg-surface px-3 pr-8 text-sm"
               aria-label="Month"
             >
+              <option value="all">All months</option>
               {Array.from({ length: 12 }, (_, i) => (
                 <option key={`m-${i + 1}`} value={i + 1}>
                   {new Date(2000, i, 1).toLocaleDateString("en-US", { month: "long" })}
@@ -239,11 +259,11 @@ export function AppShell() {
             </select>
             <select
               value={year}
-              onChange={(e) => setDate(`${e.target.value}-${String(month).padStart(2, "0")}-01`)}
+              onChange={(e) => pickYear(e.target.value)}
               className="h-11 min-h-11 w-[6.25rem] rounded-full bg-surface px-3 pr-8 text-sm"
               aria-label="Year"
             >
-              {[2025, 2026, 2027].map((yr) => (
+              {LEDGER_YEARS.map((yr) => (
                 <option key={`y-${yr}`}>{yr}</option>
               ))}
             </select>

@@ -1,14 +1,28 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn, monthDays } from "@/lib/utils";
+import { useDesignStore } from "@/lib/design-store";
+import { dayStatusMarkClass } from "@/lib/day-status";
+import type { DayStatus } from "@/lib/mock";
+
+function markClass(status: DayStatus): string {
+  if (status === "working") return "text-away-work";
+  if (status === "half") return "text-away-half";
+  if (status === "off") return "text-away-off";
+  return "text-away-vac";
+}
 
 export function DayCalendar({
   value,
+  personId,
   onChange,
 }: {
   value: string;
+  personId: string;
   onChange: (iso: string) => void;
 }) {
+  const bounds = useDesignStore((s) => s.bounds);
+  const tasks = useDesignStore((s) => s.tasks);
   const [vy, vm] = value.split("-").map(Number);
   const [year, setYear] = useState(vy || 2026);
   const [month, setMonth] = useState(vm || 1);
@@ -21,6 +35,16 @@ export function DayCalendar({
     const d = new Date(year, month - 1 + delta, 1);
     setYear(d.getFullYear());
     setMonth(d.getMonth() + 1);
+  }
+
+  function mark(iso: string): DayStatus | null {
+    const bound = bounds.find((b) => b.personId === personId && b.date === iso);
+    if (bound?.dayStatus === "off" || bound?.dayStatus === "vacation" || bound?.dayStatus === "half") {
+      return bound.dayStatus;
+    }
+    if (bound?.dayStatus === "working") return "working";
+    const logged = Boolean(bound?.wake) || tasks.some((t) => t.personId === personId && t.date === iso && t.start);
+    return logged ? "working" : null;
   }
 
   return (
@@ -47,6 +71,7 @@ export function DayCalendar({
         ))}
         {days.map((iso) => {
           const on = iso === value;
+          const status = mark(iso);
           const n = Number(iso.slice(8));
           return (
             <button
@@ -54,14 +79,23 @@ export function DayCalendar({
               type="button"
               onClick={() => onChange(iso)}
               className={cn(
-                "grid h-10 place-items-center rounded-full text-sm tabular-nums",
-                on ? "bg-accent text-accent-fg" : "text-fg hover:bg-surface",
+                "relative grid h-11 place-items-center rounded-full text-sm tabular-nums",
+                on ? "bg-accent text-accent-fg" : status ? markClass(status) : "text-fg hover:bg-surface",
               )}
             >
               {n}
+              {status ? (
+                <span className={cn("absolute bottom-1 size-1.5 rounded-full", dayStatusMarkClass(status))} />
+              ) : null}
             </button>
           );
         })}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted">
+        <span><span className="mr-1 inline-block size-1.5 rounded-full bg-away-work" />Working</span>
+        <span><span className="mr-1 inline-block size-1.5 rounded-full bg-away-half" />Half</span>
+        <span><span className="mr-1 inline-block size-1.5 rounded-full bg-away-off" />Off</span>
+        <span><span className="mr-1 inline-block size-1.5 rounded-full bg-away-vac" />Vacation</span>
       </div>
     </div>
   );

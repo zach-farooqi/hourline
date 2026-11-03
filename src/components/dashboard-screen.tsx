@@ -1,7 +1,7 @@
 import { Button, Chip, statusChipClass } from "@/components/ui";
 import { exportPersonMonth } from "@/lib/export-report";
 import { LedgerStat, LoggedGantt, engineTasks } from "@/components/day-map";
-import { DailySplitChart, type SplitDay } from "@/components/daily-split";
+import { DailySplitChart, rollSplit, type SplitDay } from "@/components/daily-split";
 import {
   computeDayTotals,
   cancelledWorkMinutes,
@@ -15,8 +15,8 @@ import {
   formatClock,
   formatHm,
   isoFromDate,
-  monthDays,
   nowHm,
+  daysInScope,
   startOfWeekMonday,
   todayIso,
 } from "@/lib/utils";
@@ -45,6 +45,8 @@ export function DashboardScreen({ personId }: { personId: string }) {
   const statuses = useDesignStore((s) => s.statuses);
   const date = useDesignStore((s) => s.date);
   const setDate = useDesignStore((s) => s.setDate);
+  const ledgerSpan = useDesignStore((s) => s.ledgerSpan);
+  const setLedgerSpan = useDesignStore((s) => s.setLedgerSpan);
   const setTab = useDesignStore((s) => s.setTab);
   const people = useDesignStore((s) => s.people);
   const person = people.find((p) => p.id === personId);
@@ -52,7 +54,8 @@ export function DashboardScreen({ personId }: { personId: string }) {
   const [y, m] = date.split("-").map(Number);
   const year = y || 2026;
   const month = m || 8;
-  const days = monthDays(year, month);
+  const yearView = ledgerSpan === "year";
+  const days = daysInScope(year, month, ledgerSpan);
   const clock = nowHm();
   const nowMin = parseHm(clock);
   const today = todayIso();
@@ -138,7 +141,8 @@ export function DashboardScreen({ personId }: { personId: string }) {
     dayStatus: bounds.find((b) => b.personId === personId && b.date === d.iso)?.dayStatus,
   }));
   const monthTotals = perDay.reduce((acc, d) => addTotals(acc, d.totals), emptyTotals());
-  const monthTasks = mine.filter((t) => t.date.startsWith(`${year}-${String(month).padStart(2, "0")}`));
+  const scopeKey = yearView ? `${year}-` : `${year}-${String(month).padStart(2, "0")}`;
+  const monthTasks = mine.filter((t) => t.date.startsWith(scopeKey));
   const workCount = monthTasks.filter(
     (t) => categories.find((c) => c.id === t.categoryId)?.kind === "work",
   ).length;
@@ -160,6 +164,7 @@ export function DashboardScreen({ personId }: { personId: string }) {
   });
 
   const weeks: { label: string; range: string; start: string; end: string; days: string[] }[] = [];
+  if (!yearView) {
   let cursor = startOfWeekMonday(`${year}-${String(month).padStart(2, "0")}-01`);
   const lastIso = days[days.length - 1];
   let w = 1;
@@ -183,6 +188,28 @@ export function DashboardScreen({ personId }: { personId: string }) {
     cursor.setDate(cursor.getDate() + 7);
     w += 1;
   }
+  }
+
+  const months = yearView
+    ? Array.from({ length: 12 }, (_, i) => {
+        const mth = i + 1;
+        const key = `${year}-${String(mth).padStart(2, "0")}`;
+        const ds = days.filter((iso) => iso.startsWith(key));
+        const a = new Date(year, i, 1);
+        const b = new Date(`${ds[ds.length - 1]}T12:00:00`);
+        return {
+          label: a.toLocaleDateString("en-US", { month: "long" }),
+          range: `${a.toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${b.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`,
+          start: ds[0],
+          end: ds[ds.length - 1],
+          days: ds,
+        };
+      })
+    : [];
+  const groups = yearView ? months : weeks;
+  const chartDays = yearView
+    ? months.map((mo) => rollSplit(splitDays.filter((d) => mo.days.includes(d.iso)), mo.start, mo.label))
+    : splitDays;
 
   const selectedTasks = mine.filter((t) => t.date === date);
   const selectedBound = bounds.find((b) => b.personId === personId && b.date === date);
@@ -193,9 +220,11 @@ export function DashboardScreen({ personId }: { personId: string }) {
     <div className="flex flex-col gap-8 pb-10">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-2xl">
-          <p className="text-[11px] uppercase tracking-[0.2em] text-faint">Monthly ledger</p>
+          <p className="text-[11px] uppercase tracking-[0.2em] text-faint">
+            {yearView ? "Year ledger" : "Monthly ledger"}
+          </p>
           <h1 className="font-display mt-2 text-[2.6rem] leading-none font-medium tracking-tight sm:text-5xl">
-            {monthLabel}
+            {yearView ? String(year) : monthLabel}
           </h1>
           <p className="mt-4 text-sm leading-relaxed text-muted">
             Productive hours are the union of work blocks minus any personal or break time sitting
@@ -203,7 +232,7 @@ export function DashboardScreen({ personId }: { personId: string }) {
           </p>
         </div>
         <p className="pt-8 text-sm tabular-nums text-muted">
-          {days[0]} → {days[days.length - 1]}
+          {yearView ? `${year}-01-01 → ${year}-12-31` : `${days[0]} → ${days[days.length - 1]}`}
         </p>
       </header>
 
@@ -241,17 +270,35 @@ export function DashboardScreen({ personId }: { personId: string }) {
         <span className="text-danger">{cancelled} Cancelled</span>
       </p>
 
-      <DailySplitChart perDay={splitDays} date={date} today={today} onSelectDay={setDate} />
+      <DailySplitChart
+        perDay={chartDays}
+        date={date}
+        today={today}
+        title={yearView ? "Monthly split" : "Daily split"}
+        hint={
+          yearView
+            ? "One column per month. Tap a month to open it. Hover a color for hours and counts."
+            : "Tap a column for that day. Hover a color for hours and counts. Open tasks today count until now."
+        }
+        axis={yearView ? ["Jan", "Apr", "Jul", "Oct", "Dec"] : undefined}
+        match={yearView ? "month" : "day"}
+        onSelectDay={(iso) => {
+          if (yearView) setLedgerSpan("month");
+          setDate(iso);
+        }}
+      />
 
       <section className="overflow-x-auto rounded-[28px] bg-surface p-5 shadow-[0_0_0_1px_rgba(236,234,228,0.08)]">
-        <h2 className="text-sm font-medium">Weekly breakdown</h2>
+        <h2 className="text-sm font-medium">{yearView ? "Monthly breakdown" : "Weekly breakdown"}</h2>
         <p className="mt-1 text-xs text-muted">
-          Tap a week to open its Deep dive. Open = In Progress or On Hold. Pending = not started.
+          {yearView
+            ? "Tap a month to open its weeks. Away = Off or Vacation days."
+            : "Tap a week to open its Deep dive. Open = In Progress or On Hold. Pending = not started."}
         </p>
         <table className="mt-4 w-full min-w-[640px] text-left text-sm">
           <thead className="text-[11px] uppercase tracking-[0.12em] text-faint">
             <tr>
-              <th className="pb-2 font-medium">Week</th>
+              <th className="pb-2 font-medium">{yearView ? "Month" : "Week"}</th>
               <th className="pb-2 font-medium">Range</th>
               <th className="pb-2 font-medium">Away</th>
               <th className="pb-2 font-medium">Done</th>
@@ -264,7 +311,7 @@ export function DashboardScreen({ personId }: { personId: string }) {
             </tr>
           </thead>
           <tbody>
-            {weeks.map((wk) => {
+            {groups.map((wk) => {
               const tot = wk.days.reduce((acc, iso) => addTotals(acc, totalsOn(iso)), emptyTotals());
               const awayWk = wk.days.filter((iso) => {
                 const st = bounds.find((b) => b.personId === personId && b.date === iso)?.dayStatus;
@@ -289,12 +336,17 @@ export function DashboardScreen({ personId }: { personId: string }) {
                   wk.days.includes(t.date) &&
                   statuses.find((s) => s.id === t.statusId)?.name === "Pending",
               ).length;
-              const on = selectedWeek?.label === wk.label;
+              const on = yearView
+                ? date.startsWith(wk.start.slice(0, 7))
+                : selectedWeek?.label === wk.label;
               return (
                 <tr
                   key={wk.label}
                   className={cn("cursor-pointer border-t border-border", on && "bg-surface-2/60")}
-                  onClick={() => setDate(wk.start)}
+                  onClick={() => {
+                    if (yearView) setLedgerSpan("month");
+                    setDate(wk.start);
+                  }}
                 >
                   <td className="py-3 font-medium">{wk.label}</td>
                   <td className="py-3 text-muted">{wk.range}</td>
@@ -313,7 +365,7 @@ export function DashboardScreen({ personId }: { personId: string }) {
         </table>
       </section>
 
-      {selectedWeek ? (
+      {!yearView && selectedWeek ? (
         <section>
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>

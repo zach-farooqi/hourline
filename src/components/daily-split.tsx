@@ -15,6 +15,7 @@ export type SplitDay = {
   personalCount: number;
   openCount: number;
   dayStatus?: string;
+  label?: string;
 };
 
 type Part = "work" | "personal" | "buffer" | "cancelled" | "pending";
@@ -23,16 +24,54 @@ function tasksLabel(n: number) {
   return `${n} task${n === 1 ? "" : "s"}`;
 }
 
+export function rollSplit(parts: SplitDay[], iso: string, label: string): SplitDay {
+  const base: SplitDay = {
+    iso,
+    label,
+    totals: { awakeMin: 0, productiveMin: 0, personalMin: 0, bufferMin: 0, sleepMissing: false },
+    cancelMin: 0,
+    cancelCount: 0,
+    pendingMin: 0,
+    pendingCount: 0,
+    workCount: 0,
+    personalCount: 0,
+    openCount: 0,
+  };
+  for (const d of parts) {
+    base.totals.awakeMin += d.totals.awakeMin;
+    base.totals.productiveMin += d.totals.productiveMin;
+    base.totals.personalMin += d.totals.personalMin;
+    base.totals.bufferMin += d.totals.bufferMin;
+    base.totals.sleepMissing = base.totals.sleepMissing || d.totals.sleepMissing;
+    base.cancelMin += d.cancelMin;
+    base.cancelCount += d.cancelCount;
+    base.pendingMin += d.pendingMin;
+    base.pendingCount += d.pendingCount;
+    base.workCount += d.workCount;
+    base.personalCount += d.personalCount;
+    base.openCount += d.openCount;
+  }
+  return base;
+}
+
 export function DailySplitChart({
   perDay,
   date,
   today,
   onSelectDay,
+  title = "Daily split",
+  hint = "Tap a column for that day. Hover a color for hours and counts. Open tasks today count until now.",
+  axis,
+  match = "day",
 }: {
   perDay: SplitDay[];
   date: string;
   today: string;
   onSelectDay: (iso: string) => void;
+  title?: string;
+  hint?: string;
+  axis?: string[];
+  match?: "day" | "month";
 }) {
   const [hover, setHover] = useState<{ iso: string; part: Part } | null>(null);
   const maxAwake = Math.max(
@@ -44,20 +83,15 @@ export function DailySplitChart({
 
   return (
     <section className="rounded-[28px] bg-surface p-4 shadow-[0_0_0_1px_rgba(236,234,228,0.08)] sm:p-5">
-      <h2 className="text-sm font-medium">Daily split</h2>
-      <p className="mt-1 text-xs text-muted">
-        Tap a column for that day. Hover a color for hours and counts. Open tasks today count until
-        now.
-      </p>
+      <h2 className="text-sm font-medium">{title}</h2>
+      <p className="mt-1 text-xs text-muted">{hint}</p>
       {hoverDay ? (
         <p className="mt-3 text-sm tabular-nums">
-          <span className="text-fg">
-            {new Date(`${hoverDay.iso}T12:00:00`).toLocaleDateString("en-US", {
+          <span className="text-fg">{hoverDay.label ?? new Date(`${hoverDay.iso}T12:00:00`).toLocaleDateString("en-US", {
               weekday: "short",
               month: "short",
               day: "numeric",
-            })}
-          </span>
+            })}</span>
           {hoverPart === "work" ? (
             <span className="ml-3 text-work">
               Productive {formatHm(hoverDay.totals.productiveMin)} · {tasksLabel(hoverDay.workCount)}
@@ -109,7 +143,10 @@ export function DailySplitChart({
             <button
               key={d.iso}
               type="button"
-              className={cn("flex h-full min-w-0 flex-col items-center justify-end gap-1", d.iso === date && "opacity-100")}
+              className={cn(
+                "flex h-full min-w-0 flex-col items-center justify-end gap-1",
+                (match === "month" ? d.iso.slice(0, 7) === date.slice(0, 7) : d.iso === date) && "opacity-100",
+              )}
               style={{ flex: "1 1 0" }}
               onClick={() => onSelectDay(d.iso)}
             >
@@ -191,11 +228,9 @@ export function DailySplitChart({
         </span>
       </div>
       <div className="mt-2 flex justify-between text-[11px] text-faint">
-        <span>1</span>
-        <span>8</span>
-        <span>15</span>
-        <span>22</span>
-        <span>31</span>
+        {(axis ?? ["1", "8", "15", "22", "31"]).map((label) => (
+          <span key={label}>{label}</span>
+        ))}
       </div>
     </section>
   );
