@@ -1,9 +1,34 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { AuthProvider } from "@/lib/auth/provider";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import appCss from "../styles.css?url";
 
 const APP_NAME = "Hourline";
+const RELOAD_KEY = "hourline-chunk-reload";
+
+function ChunkGuard() {
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem(RELOAD_KEY);
+    } catch {
+      /* private mode */
+    }
+    const onPreload = (event: Event) => {
+      event.preventDefault();
+      try {
+        if (sessionStorage.getItem(RELOAD_KEY) === "1") return;
+        sessionStorage.setItem(RELOAD_KEY, "1");
+      } catch {
+        return;
+      }
+      window.location.reload();
+    };
+    window.addEventListener("vite:preloadError", onPreload);
+    return () => window.removeEventListener("vite:preloadError", onPreload);
+  }, []);
+  return null;
+}
 
 export const Route = createRootRoute({
   head: () => ({
@@ -32,6 +57,7 @@ export const Route = createRootRoute({
       </head>
       <body className="bg-bg text-fg">
         <PreviewHostBridge />
+        <ChunkGuard />
         <AuthProvider>
           <Outlet />
         </AuthProvider>
