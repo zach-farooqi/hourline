@@ -5,11 +5,17 @@ import { useDesignStore } from "@/lib/design-store";
 import { dayStatusMarkClass } from "@/lib/day-status";
 import type { DayStatus } from "@/lib/mock";
 
-function markClass(status: DayStatus): string {
+function markClass(status: DayStatus | "empty"): string {
   if (status === "working") return "text-away-work";
   if (status === "half") return "text-away-half";
   if (status === "off") return "text-away-off";
+  if (status === "empty") return "text-away-empty";
   return "text-away-vac";
+}
+
+function dotClass(status: DayStatus | "empty"): string {
+  if (status === "empty") return "bg-away-empty";
+  return dayStatusMarkClass(status);
 }
 
 export function DayCalendar({
@@ -37,14 +43,14 @@ export function DayCalendar({
     setMonth(d.getMonth() + 1);
   }
 
-  function mark(iso: string): DayStatus | null {
+  function mark(iso: string): DayStatus | "empty" {
     const bound = bounds.find((b) => b.personId === personId && b.date === iso);
     if (bound?.dayStatus === "off" || bound?.dayStatus === "vacation" || bound?.dayStatus === "half") {
       return bound.dayStatus;
     }
     if (bound?.dayStatus === "working") return "working";
     const logged = Boolean(bound?.wake) || tasks.some((t) => t.personId === personId && t.date === iso && t.start);
-    return logged ? "working" : null;
+    return logged ? "working" : "empty";
   }
 
   return (
@@ -80,13 +86,11 @@ export function DayCalendar({
               onClick={() => onChange(iso)}
               className={cn(
                 "relative grid h-11 place-items-center rounded-full text-sm tabular-nums",
-                on ? "bg-accent text-accent-fg" : status ? markClass(status) : "text-fg hover:bg-surface",
+                on ? "bg-accent text-accent-fg" : markClass(status),
               )}
             >
               {n}
-              {status ? (
-                <span className={cn("absolute bottom-1 size-1.5 rounded-full", dayStatusMarkClass(status))} />
-              ) : null}
+              <span className={cn("absolute bottom-1 size-1.5 rounded-full", dotClass(status))} />
             </button>
           );
         })}
@@ -96,6 +100,7 @@ export function DayCalendar({
         <span><span className="mr-1 inline-block size-1.5 rounded-full bg-away-half" />Half</span>
         <span><span className="mr-1 inline-block size-1.5 rounded-full bg-away-off" />Off</span>
         <span><span className="mr-1 inline-block size-1.5 rounded-full bg-away-vac" />Vacation</span>
+        <span><span className="mr-1 inline-block size-1.5 rounded-full bg-away-empty" />No entry</span>
       </div>
     </div>
   );
