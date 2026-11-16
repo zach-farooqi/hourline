@@ -18,7 +18,7 @@ export type SplitDay = {
   label?: string;
 };
 
-type Part = "work" | "personal" | "buffer" | "travel" | "cancelled" | "pending";
+type Part = "work" | "personal" | "buffer" | "travel" | "delivery" | "cancelled" | "pending";
 
 function tasksLabel(n: number) {
   return `${n} task${n === 1 ? "" : "s"}`;
@@ -28,7 +28,7 @@ export function rollSplit(parts: SplitDay[], iso: string, label: string): SplitD
   const base: SplitDay = {
     iso,
     label,
-    totals: { awakeMin: 0, productiveMin: 0, personalMin: 0, bufferMin: 0, travelMin: 0, travelFillMin: 0, sleepMissing: false },
+    totals: { awakeMin: 0, productiveMin: 0, personalMin: 0, bufferMin: 0, travelMin: 0, travelFillMin: 0, deliveryMin: 0, deliveryFillMin: 0, sleepMissing: false },
     cancelMin: 0,
     cancelCount: 0,
     pendingMin: 0,
@@ -44,6 +44,8 @@ export function rollSplit(parts: SplitDay[], iso: string, label: string): SplitD
     base.totals.bufferMin += d.totals.bufferMin;
     base.totals.travelMin += d.totals.travelMin;
     base.totals.travelFillMin += d.totals.travelFillMin;
+    base.totals.deliveryMin += d.totals.deliveryMin;
+    base.totals.deliveryFillMin += d.totals.deliveryFillMin;
     base.totals.sleepMissing = base.totals.sleepMissing || d.totals.sleepMissing;
     base.cancelMin += d.cancelMin;
     base.cancelCount += d.cancelCount;
@@ -113,6 +115,10 @@ export function DailySplitChart({
             <span className="ml-3 text-travel">
               Time travelled {formatHm(hoverDay.totals.travelMin)}
             </span>
+          ) : hoverPart === "delivery" ? (
+            <span className="ml-3 text-delivery">
+              Delivery {formatHm(hoverDay.totals.deliveryMin)}
+            </span>
           ) : hoverPart === "cancelled" ? (
             <span className="ml-3 text-danger">
               Cancelled {formatHm(hoverDay.cancelMin)} · {tasksLabel(hoverDay.cancelCount)}
@@ -141,6 +147,7 @@ export function DailySplitChart({
           const pPers = alloc ? (t.personalMin / alloc) * 100 : 0;
           const pBuf = t.awakeMin ? (t.bufferMin / t.awakeMin) * 100 : 0;
           const pTravel = alloc ? (t.travelFillMin / alloc) * 100 : 0;
+          const pDelivery = alloc ? (t.deliveryFillMin / alloc) * 100 : 0;
           const dayLabel = new Date(`${d.iso}T12:00:00`).toLocaleDateString("en-US", {
             weekday: "short",
             month: "short",
@@ -175,6 +182,11 @@ export function DailySplitChart({
                   className="w-full bg-travel"
                   style={{ height: t.travelFillMin > 0 ? `${Math.max(pTravel, 8)}%` : 0 }}
                   onMouseEnter={() => setHover({ iso: d.iso, part: "travel" })}
+                />
+                <span
+                  className="w-full bg-delivery"
+                  style={{ height: t.deliveryFillMin > 0 ? `${Math.max(pDelivery, 8)}%` : 0 }}
+                  onMouseEnter={() => setHover({ iso: d.iso, part: "delivery" })}
                 />
                 <span
                   className="w-full bg-personal"
@@ -225,6 +237,10 @@ export function DailySplitChart({
         <span>
           <span className="mr-1.5 inline-block size-2 rounded-sm bg-travel" />
           Time travelled
+        </span>
+        <span>
+          <span className="mr-1.5 inline-block size-2 rounded-sm bg-delivery" />
+          Delivery
         </span>
         <span>
           <span className="mr-1.5 inline-block size-2 rounded-sm bg-buffer" />

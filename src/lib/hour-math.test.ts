@@ -183,4 +183,33 @@ describe("hour math", () => {
     assert.equal(carolina.personalMin, 30);
     assert.equal(carolina.bufferMin, 3 * 60 + 30);
   });
+
+  it("local delivery is not productive and does not shrink when a call sits inside it", () => {
+    const drop = computeDayTotals(
+      [
+        { categoryKind: "delivery", status: "Completed", start: "09:00", end: "09:30" },
+        { categoryKind: "work", status: "Completed", start: "09:40", end: "12:00" },
+      ],
+      { wake: "08:00", sleep: "17:00" },
+      { nowMin: parseHm("17:00"), isToday: false },
+    );
+    assert.equal(drop.deliveryMin, 30);
+    assert.equal(drop.productiveMin, 2 * 60 + 20);
+    assert.equal(drop.travelMin, 0);
+    assert.equal(drop.bufferMin, 6 * 60 + 10);
+    assert.equal(drop.awakeMin, 9 * 60);
+
+    const withCall = computeDayTotals(
+      [
+        { categoryKind: "delivery", status: "Completed", start: "09:00", end: "09:30" },
+        { categoryKind: "work", status: "Completed", start: "09:10", end: "09:20" },
+      ],
+      { wake: "09:00", sleep: "10:00" },
+      { nowMin: parseHm("10:00"), isToday: false },
+    );
+    assert.equal(withCall.deliveryMin, 30);
+    assert.equal(withCall.productiveMin, 10);
+    assert.equal(withCall.bufferMin, 30);
+    assert.equal(withCall.awakeMin, 60);
+  });
 });

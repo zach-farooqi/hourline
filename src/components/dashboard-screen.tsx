@@ -25,7 +25,7 @@ import type { Category, Task } from "@/lib/mock";
 import { taskTone } from "@/lib/mock";
 
 function emptyTotals(): DayTotals {
-  return { awakeMin: 0, productiveMin: 0, personalMin: 0, bufferMin: 0, travelMin: 0, travelFillMin: 0, sleepMissing: false };
+  return { awakeMin: 0, productiveMin: 0, personalMin: 0, bufferMin: 0, travelMin: 0, travelFillMin: 0, deliveryMin: 0, deliveryFillMin: 0, sleepMissing: false };
 }
 
 function addTotals(a: DayTotals, b: DayTotals): DayTotals {
@@ -36,6 +36,8 @@ function addTotals(a: DayTotals, b: DayTotals): DayTotals {
     bufferMin: a.bufferMin + b.bufferMin,
     travelMin: a.travelMin + b.travelMin,
     travelFillMin: a.travelFillMin + b.travelFillMin,
+    deliveryMin: a.deliveryMin + b.deliveryMin,
+    deliveryFillMin: a.deliveryFillMin + b.deliveryFillMin,
     sleepMissing: a.sleepMissing || b.sleepMissing,
   };
 }
@@ -230,7 +232,7 @@ export function DashboardScreen({ personId }: { personId: string }) {
           </h1>
           <p className="mt-4 text-sm leading-relaxed text-muted">
             Productive hours are the union of work blocks minus any personal or break time sitting
-            inside them. Overlaps never double-count. Time travelled is the full trip, even when you work during it. Gaps that are not work, personal, or travel become buffer.
+            inside them. Overlaps never double-count. Time travelled is a city-to-city trip. Delivery is a local drop, such as UPS or a pallet run. Neither is productive. Work during either still counts as productive.
           </p>
         </div>
         <p className="pt-8 text-sm tabular-nums text-muted">
@@ -238,7 +240,7 @@ export function DashboardScreen({ personId }: { personId: string }) {
         </p>
       </header>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         <LedgerStat
           label="Productive"
           value={formatHm(monthTotals.productiveMin)}
@@ -256,6 +258,12 @@ export function DashboardScreen({ personId }: { personId: string }) {
           value={formatHm(monthTotals.travelMin)}
           hint="Full trips, not added on top"
           tone="travel"
+        />
+        <LedgerStat
+          label="Delivery"
+          value={formatHm(monthTotals.deliveryMin)}
+          hint="Local drops, not productive"
+          tone="delivery"
         />
         <LedgerStat
           label="Buffer"
@@ -316,6 +324,7 @@ export function DashboardScreen({ personId }: { personId: string }) {
               <th className="pb-2 font-medium">Productive</th>
               <th className="pb-2 font-medium">Personal</th>
               <th className="pb-2 font-medium">Travelled</th>
+              <th className="pb-2 font-medium">Delivery</th>
               <th className="pb-2 font-medium">Buffer</th>
             </tr>
           </thead>
@@ -367,6 +376,7 @@ export function DashboardScreen({ personId }: { personId: string }) {
                   <td className="py-3 tabular-nums text-work">{formatHm(tot.productiveMin)}</td>
                   <td className="py-3 tabular-nums text-personal">{formatHm(tot.personalMin)}</td>
                   <td className="py-3 tabular-nums text-travel">{formatHm(tot.travelMin)}</td>
+                  <td className="py-3 tabular-nums text-delivery">{formatHm(tot.deliveryMin)}</td>
                   <td className="py-3 tabular-nums text-buffer">{formatHm(tot.bufferMin)}</td>
                 </tr>
               );
@@ -444,10 +454,11 @@ export function DashboardScreen({ personId }: { personId: string }) {
             Open in tracker
           </Button>
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
           <LedgerStat label="Productive" value={formatHm(selectedTotals.productiveMin)} tone="work" />
           <LedgerStat label="Personal" value={formatHm(selectedTotals.personalMin)} tone="personal" />
           <LedgerStat label="Time travelled" value={formatHm(selectedTotals.travelMin)} tone="travel" />
+          <LedgerStat label="Delivery" value={formatHm(selectedTotals.deliveryMin)} tone="delivery" />
           <LedgerStat label="Buffer" value={formatHm(selectedTotals.bufferMin)} tone="buffer" />
           <LedgerStat label="Awake" value={formatHm(selectedTotals.awakeMin)} />
         </div>

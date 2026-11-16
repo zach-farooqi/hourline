@@ -17,7 +17,7 @@ import {
 } from "@/lib/utils";
 
 function emptyTotals(): DayTotals {
-  return { awakeMin: 0, productiveMin: 0, personalMin: 0, bufferMin: 0, travelMin: 0, travelFillMin: 0, sleepMissing: false };
+  return { awakeMin: 0, productiveMin: 0, personalMin: 0, bufferMin: 0, travelMin: 0, travelFillMin: 0, deliveryMin: 0, deliveryFillMin: 0, sleepMissing: false };
 }
 
 function addTotals(a: DayTotals, b: DayTotals): DayTotals {
@@ -28,6 +28,8 @@ function addTotals(a: DayTotals, b: DayTotals): DayTotals {
     bufferMin: a.bufferMin + b.bufferMin,
     travelMin: a.travelMin + b.travelMin,
     travelFillMin: a.travelFillMin + b.travelFillMin,
+    deliveryMin: a.deliveryMin + b.deliveryMin,
+    deliveryFillMin: a.deliveryFillMin + b.deliveryFillMin,
     sleepMissing: a.sleepMissing || b.sleepMissing,
   };
 }
@@ -220,7 +222,7 @@ export function TeamScreen() {
         off if their buffer (often Owner/Admin) should not inflate team totals.
       </p>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         <LedgerStat
           label="Productive"
           value={formatHm(monthTotals.productiveMin)}
@@ -237,6 +239,12 @@ export function TeamScreen() {
           value={formatHm(monthTotals.travelMin)}
           hint="Full trips"
           tone="travel"
+        />
+        <LedgerStat
+          label="Delivery"
+          value={formatHm(monthTotals.deliveryMin)}
+          hint="Local drops"
+          tone="delivery"
         />
         <LedgerStat label="Buffer" value={formatHm(monthTotals.bufferMin)} tone="buffer" />
         <LedgerStat
@@ -289,6 +297,7 @@ export function TeamScreen() {
               <th className="pb-2 font-medium">Productive</th>
               <th className="pb-2 font-medium">Personal</th>
               <th className="pb-2 font-medium">Travelled</th>
+              <th className="pb-2 font-medium">Delivery</th>
               <th className="pb-2 font-medium">Buffer</th>
             </tr>
           </thead>
@@ -325,6 +334,7 @@ export function TeamScreen() {
                   <td className="py-3 tabular-nums text-work">{formatHm(tot.productiveMin)}</td>
                   <td className="py-3 tabular-nums text-personal">{formatHm(tot.personalMin)}</td>
                   <td className="py-3 tabular-nums text-travel">{formatHm(tot.travelMin)}</td>
+                  <td className="py-3 tabular-nums text-delivery">{formatHm(tot.deliveryMin)}</td>
                   <td className="py-3 tabular-nums text-buffer">{formatHm(tot.bufferMin)}</td>
                 </tr>
               );
@@ -426,6 +436,7 @@ export function TeamScreen() {
                 <span className="block text-xs text-muted">
                   {person.department} · {formatHm(totals.productiveMin)} productive
                   {totals.travelMin ? ` · ${formatHm(totals.travelMin)} travelled` : ""}
+                  {totals.deliveryMin ? ` · ${formatHm(totals.deliveryMin)} delivery` : ""}
                   {status && status !== "working" ? ` · ${dayStatusLabel(status)}` : ""}
                   {d || o ? ` · ${d} ended · ${o} open` : ""}
                 </span>

@@ -1,7 +1,7 @@
 /** Minutes from local midnight. End < start means overnight (end + 1440). */
 
 export type DayTask = {
-  categoryKind: "work" | "personal" | "break" | "travel" | "wake" | "sleep";
+  categoryKind: "work" | "personal" | "break" | "travel" | "delivery" | "wake" | "sleep";
   status: string;
   start: string | null;
   end: string | null;
@@ -21,6 +21,10 @@ export type DayTotals = {
   travelMin: number;
   /** Travel inside the awake window with no work or personal on top. Bar fill only. */
   travelFillMin: number;
+  /** Full local delivery blocks. Does not shrink when work or personal sits inside. */
+  deliveryMin: number;
+  /** Delivery inside the awake window not already counted as work, personal, or travel. Bar fill only. */
+  deliveryFillMin: number;
   sleepMissing: boolean;
 };
 
@@ -119,19 +123,22 @@ function collectKinds(tasks: DayTask[], opts: { nowMin: number; isToday: boolean
   const work: Interval[] = [];
   const personal: Interval[] = [];
   const travel: Interval[] = [];
+  const delivery: Interval[] = [];
   for (const task of tasks) {
     if (task.categoryKind === "wake" || task.categoryKind === "sleep") continue;
     const interval = toInterval(task.start, task.end, opts.nowMin, opts.isToday);
     if (!interval) continue;
     if (task.categoryKind === "work") work.push(interval);
     else if (task.categoryKind === "travel") travel.push(interval);
+    else if (task.categoryKind === "delivery") delivery.push(interval);
     else personal.push(interval);
   }
   const workUnion = mergeUnion(work);
   const personalUnion = mergeUnion(personal);
   const travelUnion = mergeUnion(travel);
+  const deliveryUnion = mergeUnion(delivery);
   const productive = subtractCuts(workUnion, personalUnion);
-  return { work, personal, travel, workUnion, personalUnion, travelUnion, productive };
+  return { work, personal, travel, delivery, workUnion, personalUnion, travelUnion, deliveryUnion, productive };
 }
 
 export function cancelledWorkMinutes(
@@ -187,19 +194,24 @@ export function computeDayTotals(
   bounds: DayBounds,
   opts: { nowMin: number; isToday: boolean },
 ): DayTotals {
-  const { work, personal, travel, personalUnion, travelUnion, productive } = collectKinds(tasks, opts);
+  const { work, personal, travel, delivery, personalUnion, travelUnion, deliveryUnion, productive } = collectKinds(tasks, opts);
   const productiveMin = lengthOf(productive);
   const personalMin = lengthOf(personalUnion);
   const travelMin = lengthOf(travelUnion);
-  const window = awakeWindow(bounds, [...work, ...personal, ...travel], opts);
+  const deliveryMin = lengthOf(deliveryUnion);
+  const window = awakeWindow(bounds, [...work, ...personal, ...travel, ...delivery], opts);
   const awakeMin = window ? Math.max(0, window.end - window.start) : 0;
   let travelFillMin = 0;
+  let deliveryFillMin = 0;
   if (window) {
-    const travelIn = clipTo(travelUnion, window);
     const busy = clipTo([...productive, ...personalUnion], window);
+    const travelIn = clipTo(travelUnion, window);
     travelFillMin = Math.max(0, lengthOf(travelIn) - overlapLen(travelIn, busy));
+    const claimed = clipTo([...busy, ...travelIn], window);
+    const deliveryIn = clipTo(deliveryUnion, window);
+    deliveryFillMin = Math.max(0, lengthOf(deliveryIn) - overlapLen(deliveryIn, claimed));
   }
-  const bufferMin = Math.max(0, awakeMin - productiveMin - personalMin - travelFillMin);
+  const bufferMin = Math.max(0, awakeMin - productiveMin - personalMin - travelFillMin - deliveryFillMin);
   return {
     awakeMin,
     productiveMin,
@@ -207,6 +219,8 @@ export function computeDayTotals(
     bufferMin,
     travelMin,
     travelFillMin,
+    deliveryMin,
+    deliveryFillMin,
     sleepMissing: Boolean(bounds.wake) && !bounds.sleep,
   };
 }
@@ -228,7 +242,7 @@ export function allocatedPercents(totals: DayTotals): {
 export type ToneSegment = {
   start: number;
   end: number;
-  tone: "work" | "personal" | "buffer" | "travel";
+  tone: "work" | "personal" | "buffer" | "travel" | "delivery";
 };
 
 export function allocatedTimeline(
@@ -236,11 +250,11 @@ export function allocatedTimeline(
   bounds: DayBounds,
   opts: { nowMin: number; isToday: boolean },
 ): ToneSegment[] {
-  const { work, personal, travel, personalUnion, travelUnion, productive } = collectKinds(tasks, opts);
-  const window = awakeWindow(bounds, [...work, ...personal, ...travel], opts);
+  const { work, personal, travel, delivery, personalUnion, travelUnion, deliveryUnion, productive } = collectKinds(tasks, opts);
+  const window = awakeWindow(bounds, [...work, ...personal, ...travel, ...delivery], opts);
   if (!window || window.end <= window.start) return [];
   const points = new Set<number>([window.start, window.end]);
-  for (const r of [...productive, ...personalUnion, ...travelUnion]) {
+  for (const r of [...productive, ...personalUnion, ...travelUnion, ...deliveryUnion]) {
     points.add(r.start);
     points.add(r.end);
   }
@@ -261,7 +275,9 @@ export function allocatedTimeline(
         ? "work"
         : inside(travelUnion, mid)
           ? "travel"
-          : "buffer";
+          : inside(deliveryUnion, mid)
+            ? "delivery"
+            : "buffer";
     const last = segs[segs.length - 1];
     if (last && last.tone === tone) last.end = end;
     else segs.push({ start, end, tone });
@@ -282,8 +298,8 @@ export function awakeSpan(
   bounds: DayBounds,
   opts: { nowMin: number; isToday: boolean },
 ): { start: number; end: number } | null {
-  const { work, personal, travel } = collectKinds(tasks, opts);
-  return awakeWindow(bounds, [...work, ...personal, ...travel], opts);
+  const { work, personal, travel, delivery } = collectKinds(tasks, opts);
+  return awakeWindow(bounds, [...work, ...personal, ...travel, ...delivery], opts);
 }
 
 export function withDayStatus(totals: DayTotals, status?: string | null): DayTotals {
@@ -295,6 +311,8 @@ export function withDayStatus(totals: DayTotals, status?: string | null): DayTot
       bufferMin: 0,
       travelMin: 0,
       travelFillMin: 0,
+      deliveryMin: 0,
+      deliveryFillMin: 0,
       sleepMissing: false,
     };
   }

@@ -1,5 +1,5 @@
 export type Role = "owner" | "admin" | "employee";
-export type CategoryKind = "work" | "personal" | "break" | "travel" | "wake" | "sleep";
+export type CategoryKind = "work" | "personal" | "break" | "travel" | "delivery" | "wake" | "sleep";
 
 export type Person = {
   id: string;
@@ -300,10 +300,11 @@ export function personById(id: string): Person | undefined {
   return PEOPLE.find((p) => p.id === id);
 }
 
-export function kindTone(kind: CategoryKind): "work" | "personal" | "buffer" | "travel" {
+export function kindTone(kind: CategoryKind): "work" | "personal" | "buffer" | "travel" | "delivery" {
   if (kind === "work") return "work";
   if (kind === "personal" || kind === "break") return "personal";
   if (kind === "travel") return "travel";
+  if (kind === "delivery") return "delivery";
   return "buffer";
 }
 

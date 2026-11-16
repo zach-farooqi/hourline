@@ -157,8 +157,8 @@ export function ScrollMenu<T extends { id: string; name: string; builtin?: boole
                     </button>
                   </div>
                   {onSetKind ? (
-                    <div className="grid grid-cols-2 gap-1 pb-1 sm:grid-cols-4">
-                      {(["work", "personal", "break", "travel"] as const).map((k) => (
+                    <div className="grid grid-cols-2 gap-1 pb-1 sm:grid-cols-3 lg:grid-cols-5">
+                      {(["work", "personal", "break", "travel", "delivery"] as const).map((k) => (
                         <button
                           key={k}
                           type="button"
@@ -207,7 +207,7 @@ export function ScrollMenu<T extends { id: string; name: string; builtin?: boole
                           setRenameDraft(item.name);
                           const k = "kind" in item ? (item as { kind?: CategoryKind }).kind : undefined;
                           setRenameKind(
-                            k === "personal" || k === "break" || k === "work" || k === "travel" ? k : "work",
+                            k === "personal" || k === "break" || k === "work" || k === "travel" || k === "delivery" ? k : "work",
                           );
                           setError(null);
                         }}
@@ -330,8 +330,8 @@ export function CategoryMenu({
         addExtras={
           <div className="pb-1">
             <p className="mb-1 text-[11px] text-faint">Type for this new category</p>
-            <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
-              {(["work", "personal", "break", "travel"] as const).map((k) => (
+            <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-5">
+              {(["work", "personal", "break", "travel", "delivery"] as const).map((k) => (
                 <button
                   key={k}
                   type="button"

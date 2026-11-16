@@ -91,6 +91,7 @@ export function AllocatedBar({
               s.tone === "work" && "bg-work",
               s.tone === "personal" && "bg-personal",
               s.tone === "travel" && "bg-travel",
+              s.tone === "delivery" && "bg-delivery",
               s.tone === "buffer" && "bg-buffer",
             )}
             style={{ width: `${((s.end - s.start) / span) * 100}%` }}
@@ -107,6 +108,9 @@ export function AllocatedBar({
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="size-2 rounded-full bg-travel" /> Time travelled
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-delivery" /> Delivery
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="size-2 rounded-full bg-buffer" /> Buffer
@@ -204,7 +208,9 @@ export function LoggedGantt({
                               ? "bg-personal"
                               : tone === "travel"
                                 ? "bg-travel"
-                                : "bg-buffer",
+                                : tone === "delivery"
+                                  ? "bg-delivery"
+                                  : "bg-buffer",
                       )}
                       style={{
                         left: `${clampedLeft}%`,
@@ -229,6 +235,9 @@ export function LoggedGantt({
           <span className="size-2 rounded-full bg-travel" /> Time travelled
         </span>
         <span className="inline-flex items-center gap-1.5">
+          <span className="size-2 rounded-full bg-delivery" /> Delivery
+        </span>
+        <span className="inline-flex items-center gap-1.5">
           <span className="size-2 rounded-full bg-buffer" /> Buffer
         </span>
         <span className="inline-flex items-center gap-1.5">
@@ -248,7 +257,7 @@ export function LedgerStat({
   label: string;
   value: string;
   hint?: string;
-  tone?: "work" | "personal" | "buffer" | "travel";
+  tone?: "work" | "personal" | "buffer" | "travel" | "delivery";
 }) {
   return (
     <div className="rounded-[22px] bg-surface px-5 py-4 shadow-[0_0_0_1px_rgba(236,234,228,0.08)]">
@@ -259,6 +268,7 @@ export function LedgerStat({
           tone === "work" && "text-work",
           tone === "personal" && "text-personal",
           tone === "travel" && "text-travel",
+          tone === "delivery" && "text-delivery",
           tone === "buffer" && "text-buffer",
         )}
       >

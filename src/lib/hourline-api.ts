@@ -249,7 +249,7 @@ async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapsh
   await sql`
     update categories set kind = 'work'
     where company_id = ${member.company_id}
-      and lower(name) not in ('personal', 'break', 'travel')
+      and lower(name) not in ('personal', 'break', 'travel', 'delivery')
       and kind in ('personal', 'break')
   `;
   await sql`
@@ -257,6 +257,13 @@ async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapsh
     select ${`${member.company_id}:travel`}, ${member.company_id}, ${"Travel"}, ${"travel"}, ${true}
     where not exists (
       select 1 from categories where company_id = ${member.company_id} and kind = 'travel'
+    )
+  `;
+  await sql`
+    insert into categories (id, company_id, name, kind, builtin)
+    select ${`${member.company_id}:delivery`}, ${member.company_id}, ${"Delivery"}, ${"delivery"}, ${true}
+    where not exists (
+      select 1 from categories where company_id = ${member.company_id} and kind = 'delivery'
     )
   `;
   await sql`
@@ -364,7 +371,7 @@ async function loadSnapshot(sql: Sql, member: MemberRow): Promise<HourlineSnapsh
       name: t.name,
       categoryId: t.category_id,
       statusId: t.status_id,
-      kind: t.kind === "personal" || t.kind === "break" || t.kind === "work" || t.kind === "travel" ? t.kind : undefined,
+      kind: t.kind === "personal" || t.kind === "break" || t.kind === "work" || t.kind === "travel" || t.kind === "delivery" ? t.kind : undefined,
       start: t.start_hm,
       end: t.end_hm,
       notes: t.notes,
@@ -442,7 +449,7 @@ export const saveTaskFn = createServerFn({ method: "POST" })
     );
     if (!ids.includes(task.personId)) return snap;
     const taskKind =
-      task.kind === "work" || task.kind === "personal" || task.kind === "break" || task.kind === "travel" ? task.kind : null;
+      task.kind === "work" || task.kind === "personal" || task.kind === "break" || task.kind === "travel" || task.kind === "delivery" ? task.kind : null;
     const editedBy = task.personId !== member.user_id ? member.name : null;
     await sql`
       insert into tasks (id, person_id, date, name, category_id, status_id, start_hm, end_hm, notes, assignment_id, kind, edited_by)

@@ -8,6 +8,7 @@ export const DEFAULT_CATEGORIES = [
   { key: "personal", name: "Personal", kind: "personal" },
   { key: "break", name: "Break", kind: "break" },
   { key: "travel", name: "Travel", kind: "travel" },
+  { key: "delivery", name: "Delivery", kind: "delivery" },
 ] as const;
 
 export const DEFAULT_STATUSES = [

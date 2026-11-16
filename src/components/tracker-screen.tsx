@@ -255,16 +255,17 @@ export function TrackerScreen({ personId }: { personId: string }) {
         ) : null}
       </section>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         <LedgerStat label="Productive" value={formatHm(totals.productiveMin)} tone="work" />
         <LedgerStat label="Personal" value={formatHm(totals.personalMin)} tone="personal" />
         <LedgerStat label="Time travelled" value={formatHm(totals.travelMin)} tone="travel" />
+        <LedgerStat label="Delivery" value={formatHm(totals.deliveryMin)} tone="delivery" />
         <LedgerStat label="Buffer" value={formatHm(totals.bufferMin)} tone="buffer" />
         <LedgerStat label="Awake" value={formatHm(totals.awakeMin)} />
       </div>
       <p className="text-xs leading-relaxed text-muted">
-        {totals.travelMin > 0
-          ? "Time travelled is the full trip. Work or personal during that trip still counts in those totals, so do not add the cards together."
+        {totals.travelMin > 0 || totals.deliveryMin > 0
+          ? "Time travelled and Delivery stay the full block. Work or personal during them still counts in those totals, so do not add the cards together."
           : `Balance ${formatHm(totals.awakeMin)} = productive + personal + buffer${
               totals.awakeMin === totals.productiveMin + totals.personalMin + totals.bufferMin
                 ? " · matches awake exactly"
@@ -332,6 +333,7 @@ export function TrackerScreen({ personId }: { personId: string }) {
                         tone === "work" && "bg-work/20 text-work",
                         tone === "personal" && "bg-personal/20 text-personal",
                         tone === "travel" && "bg-travel/20 text-travel",
+                        tone === "delivery" && "bg-delivery/20 text-delivery",
                       )}
                     >
                       {cat?.name}
@@ -476,7 +478,7 @@ function TaskSheet({
                 setDraft({
                   ...draft,
                   categoryId: id,
-                  kind: cat?.kind === "personal" || cat?.kind === "break" || cat?.kind === "travel" ? cat.kind : "work",
+                  kind: cat?.kind === "personal" || cat?.kind === "break" || cat?.kind === "travel" || cat?.kind === "delivery" ? cat.kind : "work",
                 });
               }}
               onAdd={addCategory}
@@ -485,11 +487,15 @@ function TaskSheet({
             />
             {(() => {
               const shown: CategoryKind =
-                draft.kind === "personal" || draft.kind === "break" || draft.kind === "work" || draft.kind === "travel"
+                draft.kind === "personal" ||
+                draft.kind === "break" ||
+                draft.kind === "work" ||
+                draft.kind === "travel" ||
+                draft.kind === "delivery"
                   ? draft.kind
-                  : categories.find((c) => c.id === draft.categoryId)?.kind === "personal" ||
-                      categories.find((c) => c.id === draft.categoryId)?.kind === "break" ||
-                      categories.find((c) => c.id === draft.categoryId)?.kind === "travel"
+                  : ["personal", "break", "travel", "delivery"].includes(
+                      categories.find((c) => c.id === draft.categoryId)?.kind ?? "",
+                    )
                     ? (categories.find((c) => c.id === draft.categoryId)?.kind as CategoryKind)
                     : "work";
               return (
@@ -497,8 +503,8 @@ function TaskSheet({
                   <p className="mb-1.5 text-[11px] text-muted">
                     Type for this task · <span className="capitalize text-fg">{shown}</span>
                   </p>
-                  <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
-                    {(["work", "personal", "break", "travel"] as const).map((k) => (
+                  <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-5">
+                    {(["work", "personal", "break", "travel", "delivery"] as const).map((k) => (
                       <button
                         key={k}
                         type="button"
