@@ -1,7 +1,7 @@
 /** Minutes from local midnight. End < start means overnight (end + 1440). */
 
 export type DayTask = {
-  categoryKind: "work" | "personal" | "break" | "wake" | "sleep";
+  categoryKind: "work" | "personal" | "break" | "travel" | "wake" | "sleep";
   status: string;
   start: string | null;
   end: string | null;
@@ -17,6 +17,10 @@ export type DayTotals = {
   productiveMin: number;
   personalMin: number;
   bufferMin: number;
+  /** Full travel blocks. Does not shrink when work or personal sits inside. */
+  travelMin: number;
+  /** Travel inside the awake window with no work or personal on top. Bar fill only. */
+  travelFillMin: number;
   sleepMissing: boolean;
 };
 
@@ -50,6 +54,32 @@ function mergeUnion(ranges: Interval[]): Interval[] {
 
 function lengthOf(ranges: Interval[]): number {
   return ranges.reduce((sum, r) => sum + Math.max(0, r.end - r.start), 0);
+}
+
+function overlapLen(a: Interval[], b: Interval[]): number {
+  const left = mergeUnion(a);
+  const right = mergeUnion(b);
+  let i = 0;
+  let j = 0;
+  let sum = 0;
+  while (i < left.length && j < right.length) {
+    const start = Math.max(left[i].start, right[j].start);
+    const end = Math.min(left[i].end, right[j].end);
+    if (end > start) sum += end - start;
+    if (left[i].end <= right[j].end) i += 1;
+    else j += 1;
+  }
+  return sum;
+}
+
+function clipTo(ranges: Interval[], window: Interval): Interval[] {
+  const clipped: Interval[] = [];
+  for (const r of mergeUnion(ranges)) {
+    const start = Math.max(r.start, window.start);
+    const end = Math.min(r.end, window.end);
+    if (end > start) clipped.push({ start, end });
+  }
+  return clipped;
 }
 
 function subtractCuts(base: Interval[], cuts: Interval[]): Interval[] {
@@ -88,17 +118,20 @@ function toInterval(
 function collectKinds(tasks: DayTask[], opts: { nowMin: number; isToday: boolean }) {
   const work: Interval[] = [];
   const personal: Interval[] = [];
+  const travel: Interval[] = [];
   for (const task of tasks) {
     if (task.categoryKind === "wake" || task.categoryKind === "sleep") continue;
     const interval = toInterval(task.start, task.end, opts.nowMin, opts.isToday);
     if (!interval) continue;
     if (task.categoryKind === "work") work.push(interval);
+    else if (task.categoryKind === "travel") travel.push(interval);
     else personal.push(interval);
   }
   const workUnion = mergeUnion(work);
   const personalUnion = mergeUnion(personal);
+  const travelUnion = mergeUnion(travel);
   const productive = subtractCuts(workUnion, personalUnion);
-  return { work, personal, workUnion, personalUnion, productive };
+  return { work, personal, travel, workUnion, personalUnion, travelUnion, productive };
 }
 
 export function cancelledWorkMinutes(
@@ -131,8 +164,7 @@ export function pendingWorkMinutes(
 
 function awakeWindow(
   bounds: DayBounds,
-  work: Interval[],
-  personal: Interval[],
+  intervals: Interval[],
   opts: { nowMin: number; isToday: boolean },
 ): { start: number; end: number } | null {
   const awakeStart = bounds.wake ? parseHm(bounds.wake) : 0;
@@ -140,10 +172,10 @@ function awakeWindow(
   if (bounds.sleep) {
     awakeEnd = closedEnd(awakeStart, parseHm(bounds.sleep));
   } else if (opts.isToday) {
-    const lastTaskEnd = [...work, ...personal].reduce((max, r) => Math.max(max, r.end), 0);
+    const lastTaskEnd = intervals.reduce((max, r) => Math.max(max, r.end), 0);
     awakeEnd = Math.max(opts.nowMin, lastTaskEnd);
   } else {
-    const lastTaskEnd = [...work, ...personal].reduce((max, r) => Math.max(max, r.end), 0);
+    const lastTaskEnd = intervals.reduce((max, r) => Math.max(max, r.end), 0);
     awakeEnd = lastTaskEnd > awakeStart ? lastTaskEnd : awakeStart;
   }
   if (!bounds.wake || awakeEnd === null) return null;
@@ -155,17 +187,26 @@ export function computeDayTotals(
   bounds: DayBounds,
   opts: { nowMin: number; isToday: boolean },
 ): DayTotals {
-  const { work, personal, personalUnion, productive } = collectKinds(tasks, opts);
+  const { work, personal, travel, personalUnion, travelUnion, productive } = collectKinds(tasks, opts);
   const productiveMin = lengthOf(productive);
   const personalMin = lengthOf(personalUnion);
-  const window = awakeWindow(bounds, work, personal, opts);
+  const travelMin = lengthOf(travelUnion);
+  const window = awakeWindow(bounds, [...work, ...personal, ...travel], opts);
   const awakeMin = window ? Math.max(0, window.end - window.start) : 0;
-  const bufferMin = Math.max(0, awakeMin - productiveMin - personalMin);
+  let travelFillMin = 0;
+  if (window) {
+    const travelIn = clipTo(travelUnion, window);
+    const busy = clipTo([...productive, ...personalUnion], window);
+    travelFillMin = Math.max(0, lengthOf(travelIn) - overlapLen(travelIn, busy));
+  }
+  const bufferMin = Math.max(0, awakeMin - productiveMin - personalMin - travelFillMin);
   return {
     awakeMin,
     productiveMin,
     personalMin,
     bufferMin,
+    travelMin,
+    travelFillMin,
     sleepMissing: Boolean(bounds.wake) && !bounds.sleep,
   };
 }
@@ -187,7 +228,7 @@ export function allocatedPercents(totals: DayTotals): {
 export type ToneSegment = {
   start: number;
   end: number;
-  tone: "work" | "personal" | "buffer";
+  tone: "work" | "personal" | "buffer" | "travel";
 };
 
 export function allocatedTimeline(
@@ -195,15 +236,11 @@ export function allocatedTimeline(
   bounds: DayBounds,
   opts: { nowMin: number; isToday: boolean },
 ): ToneSegment[] {
-  const { work, personal, personalUnion, productive } = collectKinds(tasks, opts);
-  const window = awakeWindow(bounds, work, personal, opts);
+  const { work, personal, travel, personalUnion, travelUnion, productive } = collectKinds(tasks, opts);
+  const window = awakeWindow(bounds, [...work, ...personal, ...travel], opts);
   if (!window || window.end <= window.start) return [];
   const points = new Set<number>([window.start, window.end]);
-  for (const r of productive) {
-    points.add(r.start);
-    points.add(r.end);
-  }
-  for (const r of personalUnion) {
+  for (const r of [...productive, ...personalUnion, ...travelUnion]) {
     points.add(r.start);
     points.add(r.end);
   }
@@ -222,7 +259,9 @@ export function allocatedTimeline(
       ? "personal"
       : inside(productive, mid)
         ? "work"
-        : "buffer";
+        : inside(travelUnion, mid)
+          ? "travel"
+          : "buffer";
     const last = segs[segs.length - 1];
     if (last && last.tone === tone) last.end = end;
     else segs.push({ start, end, tone });
@@ -243,8 +282,8 @@ export function awakeSpan(
   bounds: DayBounds,
   opts: { nowMin: number; isToday: boolean },
 ): { start: number; end: number } | null {
-  const { work, personal } = collectKinds(tasks, opts);
-  return awakeWindow(bounds, work, personal, opts);
+  const { work, personal, travel } = collectKinds(tasks, opts);
+  return awakeWindow(bounds, [...work, ...personal, ...travel], opts);
 }
 
 export function withDayStatus(totals: DayTotals, status?: string | null): DayTotals {
@@ -254,6 +293,8 @@ export function withDayStatus(totals: DayTotals, status?: string | null): DayTot
       productiveMin: 0,
       personalMin: 0,
       bufferMin: 0,
+      travelMin: 0,
+      travelFillMin: 0,
       sleepMissing: false,
     };
   }

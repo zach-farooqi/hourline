@@ -148,4 +148,39 @@ describe("hour math", () => {
     const half = withDayStatus(raw, "half");
     assert.equal(half.productiveMin, raw.productiveMin);
   });
+
+  it("time travelled stays the full trip while work during it still counts", () => {
+    const philly = computeDayTotals(
+      [
+        { categoryKind: "travel", status: "Completed", start: "10:00", end: "14:00" },
+        { categoryKind: "work", status: "Completed", start: "10:20", end: "11:30" },
+        { categoryKind: "work", status: "Completed", start: "12:00", end: "16:00" },
+        { categoryKind: "work", status: "Completed", start: "13:40", end: "15:00" },
+      ],
+      { wake: "10:00", sleep: "16:00" },
+      { nowMin: parseHm("16:00"), isToday: false },
+    );
+    assert.equal(philly.travelMin, 4 * 60);
+    assert.equal(philly.productiveMin, 5 * 60 + 10);
+    assert.equal(philly.personalMin, 0);
+    assert.equal(philly.bufferMin, 0);
+    assert.equal(philly.awakeMin, 6 * 60);
+
+    const carolina = computeDayTotals(
+      [
+        { categoryKind: "travel", status: "Completed", start: "05:00", end: "12:00" },
+        { categoryKind: "work", status: "Completed", start: "10:00", end: "11:00" },
+        { categoryKind: "personal", status: "Completed", start: "13:00", end: "13:30" },
+        { categoryKind: "work", status: "Completed", start: "14:00", end: "16:00" },
+        { categoryKind: "travel", status: "Completed", start: "18:00", end: "00:00" },
+      ],
+      { wake: "05:00", sleep: "00:00" },
+      { nowMin: parseHm("00:00"), isToday: false },
+    );
+    assert.equal(carolina.awakeMin, 19 * 60);
+    assert.equal(carolina.travelMin, 13 * 60);
+    assert.equal(carolina.productiveMin, 3 * 60);
+    assert.equal(carolina.personalMin, 30);
+    assert.equal(carolina.bufferMin, 3 * 60 + 30);
+  });
 });

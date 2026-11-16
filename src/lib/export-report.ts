@@ -13,7 +13,7 @@ function engineTasks(tasks: Task[], categories: Category[]) {
 }
 
 function empty(): DayTotals {
-  return { awakeMin: 0, productiveMin: 0, personalMin: 0, bufferMin: 0, sleepMissing: false };
+  return { awakeMin: 0, productiveMin: 0, personalMin: 0, bufferMin: 0, travelMin: 0, travelFillMin: 0, sleepMissing: false };
 }
 
 function add(a: DayTotals, b: DayTotals): DayTotals {
@@ -22,6 +22,8 @@ function add(a: DayTotals, b: DayTotals): DayTotals {
     productiveMin: a.productiveMin + b.productiveMin,
     personalMin: a.personalMin + b.personalMin,
     bufferMin: a.bufferMin + b.bufferMin,
+    travelMin: a.travelMin + b.travelMin,
+    travelFillMin: a.travelFillMin + b.travelFillMin,
     sleepMissing: a.sleepMissing || b.sleepMissing,
   };
 }
@@ -120,12 +122,13 @@ export function exportPersonMonth(opts: {
   const month = rows.reduce(add, empty());
   if (opts.kind === "csv") {
     const csv = toCsv([
-      ["Date", "Status", "Productive", "Personal", "Buffer", "Awake"],
+      ["Date", "Status", "Productive", "Personal", "Time travelled", "Buffer", "Awake"],
       ...days.map((iso, i) => [
         iso,
         opts.bounds.find((b) => b.personId === opts.person.id && b.date === iso)?.dayStatus || "working",
         formatHm(rows[i].productiveMin),
         formatHm(rows[i].personalMin),
+        formatHm(rows[i].travelMin),
         formatHm(rows[i].bufferMin),
         formatHm(rows[i].awakeMin),
       ]),
@@ -133,6 +136,7 @@ export function exportPersonMonth(opts: {
         "Month total",
         formatHm(month.productiveMin),
         formatHm(month.personalMin),
+        formatHm(month.travelMin),
         formatHm(month.bufferMin),
         formatHm(month.awakeMin),
       ],
@@ -152,6 +156,7 @@ export function exportPersonMonth(opts: {
      <div class="cards">
        <div class="card"><div class="muted">Productive</div><div class="num work">${formatHm(month.productiveMin)}</div></div>
        <div class="card"><div class="muted">Personal</div><div class="num personal">${formatHm(month.personalMin)}</div></div>
+       <div class="card"><div class="muted">Time travelled</div><div class="num">${formatHm(month.travelMin)}</div></div>
        <div class="card"><div class="muted">Buffer</div><div class="num">${formatHm(month.bufferMin)}</div></div>
        <div class="card"><div class="muted">Awake</div><div class="num">${formatHm(month.awakeMin)}</div></div>
      </div>
@@ -192,6 +197,7 @@ export function exportPersonDay(opts: {
       ["Sleep", bound?.sleep ?? ""],
       ["Productive", formatHm(tot.productiveMin)],
       ["Personal", formatHm(tot.personalMin)],
+      ["Time travelled", formatHm(tot.travelMin)],
       ["Buffer", formatHm(tot.bufferMin)],
       ["Awake", formatHm(tot.awakeMin)],
     ]);
@@ -206,6 +212,7 @@ export function exportPersonDay(opts: {
      <div class="cards">
        <div class="card"><div class="muted">Productive</div><div class="num work">${formatHm(tot.productiveMin)}</div></div>
        <div class="card"><div class="muted">Personal</div><div class="num personal">${formatHm(tot.personalMin)}</div></div>
+       <div class="card"><div class="muted">Time travelled</div><div class="num">${formatHm(tot.travelMin)}</div></div>
        <div class="card"><div class="muted">Buffer</div><div class="num">${formatHm(tot.bufferMin)}</div></div>
        <div class="card"><div class="muted">Awake</div><div class="num">${formatHm(tot.awakeMin)}</div></div>
      </div>
@@ -243,21 +250,23 @@ export function exportTeamMonth(opts: {
   if (opts.kind === "csv") {
     const csv = toCsv([
       ["Company month", label],
-      ["Date", "Productive", "Personal", "Buffer", "Awake"],
+      ["Date", "Productive", "Personal", "Time travelled", "Buffer", "Awake"],
       ...days.map((iso, i) => [
         iso,
         formatHm(perDay[i].productiveMin),
         formatHm(perDay[i].personalMin),
+        formatHm(perDay[i].travelMin),
         formatHm(perDay[i].bufferMin),
         formatHm(perDay[i].awakeMin),
       ]),
       [],
-      [`People on ${opts.date}`, "Department", "Productive", "Personal", "Buffer", "Awake"],
+      [`People on ${opts.date}`, "Department", "Productive", "Personal", "Time travelled", "Buffer", "Awake"],
       ...selected.map((r) => [
         r.person.name,
         r.person.department,
         formatHm(r.tot.productiveMin),
         formatHm(r.tot.personalMin),
+        formatHm(r.tot.travelMin),
         formatHm(r.tot.bufferMin),
         formatHm(r.tot.awakeMin),
       ]),
@@ -273,6 +282,7 @@ export function exportTeamMonth(opts: {
      <div class="cards">
        <div class="card"><div class="muted">Productive</div><div class="num work">${formatHm(month.productiveMin)}</div></div>
        <div class="card"><div class="muted">Personal</div><div class="num personal">${formatHm(month.personalMin)}</div></div>
+       <div class="card"><div class="muted">Time travelled</div><div class="num">${formatHm(month.travelMin)}</div></div>
        <div class="card"><div class="muted">Buffer</div><div class="num">${formatHm(month.bufferMin)}</div></div>
        <div class="card"><div class="muted">Awake</div><div class="num">${formatHm(month.awakeMin)}</div></div>
      </div>

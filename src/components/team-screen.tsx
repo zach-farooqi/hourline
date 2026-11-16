@@ -17,7 +17,7 @@ import {
 } from "@/lib/utils";
 
 function emptyTotals(): DayTotals {
-  return { awakeMin: 0, productiveMin: 0, personalMin: 0, bufferMin: 0, sleepMissing: false };
+  return { awakeMin: 0, productiveMin: 0, personalMin: 0, bufferMin: 0, travelMin: 0, travelFillMin: 0, sleepMissing: false };
 }
 
 function addTotals(a: DayTotals, b: DayTotals): DayTotals {
@@ -26,6 +26,8 @@ function addTotals(a: DayTotals, b: DayTotals): DayTotals {
     productiveMin: a.productiveMin + b.productiveMin,
     personalMin: a.personalMin + b.personalMin,
     bufferMin: a.bufferMin + b.bufferMin,
+    travelMin: a.travelMin + b.travelMin,
+    travelFillMin: a.travelFillMin + b.travelFillMin,
     sleepMissing: a.sleepMissing || b.sleepMissing,
   };
 }
@@ -218,7 +220,7 @@ export function TeamScreen() {
         off if their buffer (often Owner/Admin) should not inflate team totals.
       </p>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         <LedgerStat
           label="Productive"
           value={formatHm(monthTotals.productiveMin)}
@@ -229,6 +231,12 @@ export function TeamScreen() {
           label="Personal / break"
           value={formatHm(monthTotals.personalMin)}
           tone="personal"
+        />
+        <LedgerStat
+          label="Time travelled"
+          value={formatHm(monthTotals.travelMin)}
+          hint="Full trips"
+          tone="travel"
         />
         <LedgerStat label="Buffer" value={formatHm(monthTotals.bufferMin)} tone="buffer" />
         <LedgerStat
@@ -280,6 +288,7 @@ export function TeamScreen() {
               <th className="pb-2 font-medium">Cancelled</th>
               <th className="pb-2 font-medium">Productive</th>
               <th className="pb-2 font-medium">Personal</th>
+              <th className="pb-2 font-medium">Travelled</th>
               <th className="pb-2 font-medium">Buffer</th>
             </tr>
           </thead>
@@ -315,6 +324,7 @@ export function TeamScreen() {
                   <td className="py-3 tabular-nums text-danger">{cancelWk}</td>
                   <td className="py-3 tabular-nums text-work">{formatHm(tot.productiveMin)}</td>
                   <td className="py-3 tabular-nums text-personal">{formatHm(tot.personalMin)}</td>
+                  <td className="py-3 tabular-nums text-travel">{formatHm(tot.travelMin)}</td>
                   <td className="py-3 tabular-nums text-buffer">{formatHm(tot.bufferMin)}</td>
                 </tr>
               );
@@ -414,7 +424,8 @@ export function TeamScreen() {
                   {person.adminRequested && person.role === "employee" ? <Chip>Requested admin</Chip> : null}
                 </span>
                 <span className="block text-xs text-muted">
-                  {person.department} · {formatHm(totals.productiveMin)} this day
+                  {person.department} · {formatHm(totals.productiveMin)} productive
+                  {totals.travelMin ? ` · ${formatHm(totals.travelMin)} travelled` : ""}
                   {status && status !== "working" ? ` · ${dayStatusLabel(status)}` : ""}
                   {d || o ? ` · ${d} ended · ${o} open` : ""}
                 </span>
