@@ -127,44 +127,44 @@ export function ScrollMenu<T extends { id: string; name: string; builtin?: boole
               )}
             >
               {renameId === item.id ? (
-                <div className="flex w-full flex-col gap-1 py-1">
-                  <div className="flex min-h-11 w-full items-center gap-1">
-                    <input
-                      autoFocus
-                      value={renameDraft}
-                      onChange={(e) => setRenameDraft(e.target.value)}
-                      className="h-9 min-w-0 flex-1 rounded-md bg-surface px-2 text-sm"
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          submitRename(item.id);
-                        }
-                        if (e.key === "Escape") {
-                          e.preventDefault();
-                          cancelRename();
-                        }
-                      }}
-                    />
+                <div className="flex w-full flex-col gap-2 py-2">
+                  <input
+                    autoFocus
+                    value={renameDraft}
+                    onChange={(e) => setRenameDraft(e.target.value)}
+                    className="h-11 w-full rounded-lg bg-surface px-3 text-base"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        submitRename(item.id);
+                      }
+                      if (e.key === "Escape") {
+                        e.preventDefault();
+                        cancelRename();
+                      }
+                    }}
+                  />
+                  <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
-                      className="h-11 px-2 text-xs"
+                      className="h-11 rounded-lg bg-surface text-sm"
                       onClick={() => submitRename(item.id)}
                     >
                       Save
                     </button>
-                    <button type="button" className="h-11 px-2 text-xs text-muted" onClick={cancelRename}>
+                    <button type="button" className="h-11 rounded-lg text-sm text-muted" onClick={cancelRename}>
                       Cancel
                     </button>
                   </div>
                   {onSetKind ? (
-                    <div className="grid grid-cols-2 gap-1 pb-1 sm:grid-cols-3 lg:grid-cols-5">
+                    <div className="grid grid-cols-2 gap-2 pb-1 sm:grid-cols-3 lg:grid-cols-5">
                       {(["work", "personal", "break", "travel", "delivery"] as const).map((k) => (
                         <button
                           key={k}
                           type="button"
                           onClick={() => setRenameKind(k)}
                           className={cn(
-                            "h-8 flex-1 rounded-md text-[11px] capitalize",
+                            "h-11 rounded-lg text-sm capitalize",
                             renameKind === k ? "bg-accent text-accent-fg" : "bg-surface text-muted",
                           )}
                         >
@@ -230,33 +230,33 @@ export function ScrollMenu<T extends { id: string; name: string; builtin?: boole
           ))}
           {onAdd ? (
             adding ? (
-              <div className="flex flex-col gap-1 px-2 py-1">
-                <div className="flex min-h-11 items-center gap-1">
-                  <input
-                    autoFocus
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    placeholder="Name"
-                    className="h-9 min-w-0 flex-1 rounded-md bg-surface px-2 text-sm"
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        submitAdd();
-                      }
-                      if (e.key === "Escape") {
-                        e.preventDefault();
-                        setAdding(false);
-                        setDraft("");
-                        setError(null);
-                      }
-                    }}
-                  />
-                  <button type="button" className="h-11 px-2 text-xs" onClick={submitAdd}>
+              <div className="flex flex-col gap-2 px-2 py-2">
+                <input
+                  autoFocus
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  placeholder="Name"
+                  className="h-11 w-full rounded-lg bg-surface px-3 text-base"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      submitAdd();
+                    }
+                    if (e.key === "Escape") {
+                      e.preventDefault();
+                      setAdding(false);
+                      setDraft("");
+                      setError(null);
+                    }
+                  }}
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" className="h-11 rounded-lg bg-surface text-sm" onClick={submitAdd}>
                     Add
                   </button>
                   <button
                     type="button"
-                    className="h-11 px-2 text-xs text-muted"
+                    className="h-11 rounded-lg text-sm text-muted"
                     onClick={() => {
                       setAdding(false);
                       setDraft("");
@@ -330,14 +330,14 @@ export function CategoryMenu({
         addExtras={
           <div className="pb-1">
             <p className="mb-1 text-[11px] text-faint">Type for this new category</p>
-            <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-5">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
               {(["work", "personal", "break", "travel", "delivery"] as const).map((k) => (
                 <button
                   key={k}
                   type="button"
                   onClick={() => setKind(k)}
                   className={cn(
-                    "h-9 flex-1 rounded-md text-[11px] capitalize",
+                    "h-11 rounded-lg text-sm capitalize",
                     kind === k ? "bg-accent text-accent-fg" : "bg-surface text-muted",
                   )}
                 >

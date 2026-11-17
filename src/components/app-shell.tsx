@@ -298,7 +298,7 @@ export function AppShell() {
         </div>
       ) : null}
 
-      <main className="mx-auto w-full max-w-[1180px] flex-1 px-4 pt-6 pb-28 sm:px-8 md:pb-16">
+      <main className="mx-auto w-full max-w-[1180px] flex-1 px-4 pt-6 pb-32 sm:px-8 md:pb-16">
         {tab === "today" ? <TrackerScreen personId={trackerId} /> : null}
         {tab === "dashboard" ? <DashboardScreen personId={trackerId} /> : null}
         {tab === "inbox" ? <InboxScreen /> : null}
@@ -307,16 +307,16 @@ export function AppShell() {
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm md:hidden">
-        <ul className="mx-auto flex max-w-[1180px]">
+        <ul className="mx-auto flex max-w-[1180px] gap-1 px-2">
           {[...PRIMARY, ...extra, { id: "profile" as AppTab, label: "You" }].map((t) => {
             const on = tab === t.id;
             return (
-              <li key={t.id} className="flex-1">
+              <li key={t.id} className="min-w-0 flex-1">
                 <button
                   type="button"
                   onClick={() => setTab(t.id)}
                   className={cn(
-                    "flex h-14 w-full flex-col items-center justify-center px-1 text-[10px]",
+                    "flex h-16 w-full flex-col items-center justify-center gap-1 px-1 text-[11px] leading-none",
                     on ? "text-fg" : "text-faint",
                   )}
                 >

@@ -66,9 +66,9 @@ export function AssignDialog() {
             Close
           </button>
         </div>
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-5">
           <p className="text-xs font-medium tracking-wide text-muted">Send to</p>
-          <div className="grid grid-cols-3 gap-1">
+          <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
             {(
               [
                 ["person", "People"],

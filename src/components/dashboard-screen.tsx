@@ -401,7 +401,7 @@ export function DashboardScreen({ personId }: { personId: string }) {
               productive this week
             </p>
           </div>
-          <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
+          <div className="mt-4 flex gap-3 overflow-x-auto pb-2">
             {weekDays.map((iso) => {
               const d = new Date(`${iso}T12:00:00`);
               const tot = totalsOn(iso);
@@ -414,7 +414,7 @@ export function DashboardScreen({ personId }: { personId: string }) {
                   disabled={!inMonth}
                   onClick={() => setDate(iso)}
                   className={cn(
-                    "min-h-16 min-w-16 flex-1 rounded-2xl px-3 py-2 text-center",
+                    "min-h-[4.75rem] min-w-[4.75rem] shrink-0 flex-1 rounded-2xl px-3 py-2.5 text-center",
                     on ? "bg-[#d7e4d6] text-accent-fg" : "bg-surface text-fg",
                     !inMonth && "opacity-30",
                   )}

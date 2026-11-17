@@ -23,3 +23,16 @@ export function dayStatusMarkClass(status?: string | null): string {
 export function dayStatusLabel(status?: string | null): string {
   return DAY_STATUS_OPTIONS.find((o) => o.id === dayStatusOf(status))?.label ?? "Working";
 }
+
+/** Team list status for one day. Off, vacation, and half day win over a wake time. */
+export function presenceOf(bound?: { wake?: string | null; dayStatus?: string | null } | null): {
+  label: string;
+  tone: string;
+} {
+  const status = bound?.dayStatus;
+  if (status === "off") return { label: "Off", tone: "text-away-off" };
+  if (status === "vacation") return { label: "Vacation", tone: "text-away-vac" };
+  if (status === "half") return { label: "Half day", tone: "text-away-half" };
+  if (bound?.wake) return { label: "Working", tone: "text-away-work" };
+  return { label: "Not started", tone: "text-muted" };
+}

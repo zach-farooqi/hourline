@@ -5,7 +5,7 @@ import { computeDayTotals, cancelledWorkMinutes, pendingWorkMinutes, parseHm, wi
 import { useDesignStore } from "@/lib/design-store";
 import { exportTeamMonth } from "@/lib/export-report";
 import { taskTone } from "@/lib/mock";
-import { dayStatusLabel } from "@/lib/day-status";
+import { presenceOf } from "@/lib/day-status";
 import {
   cn,
   formatHm,
@@ -178,7 +178,8 @@ export function TeamScreen() {
     const dayTasks = tasks.filter((t) => t.personId === p.id && t.date === date);
     const open = dayTasks.filter((t) => !t.end).length;
     const done = dayTasks.filter((t) => Boolean(t.end)).length;
-    return { person: p, totals, open, done, status: bounds.find((b) => b.personId === p.id && b.date === date)?.dayStatus };
+    const bound = bounds.find((b) => b.personId === p.id && b.date === date);
+    return { person: p, totals, open, done, status: bound?.dayStatus, bound };
   });
 
   const byDept = new Map<string, { productive: number; people: number }>();
@@ -358,7 +359,7 @@ export function TeamScreen() {
               productive this week
             </p>
           </div>
-          <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
+          <div className="mt-4 flex gap-3 overflow-x-auto pb-2">
             {weekDays.map((iso) => {
               const d = new Date(`${iso}T12:00:00`);
               const tot = companyDay(iso);
@@ -371,7 +372,7 @@ export function TeamScreen() {
                   disabled={!inMonth}
                   onClick={() => setDate(iso)}
                   className={cn(
-                    "min-h-16 min-w-16 flex-1 rounded-2xl px-3 py-2 text-center",
+                    "min-h-[4.75rem] min-w-[4.75rem] shrink-0 flex-1 rounded-2xl px-3 py-2.5 text-center",
                     on ? "bg-sage text-accent-fg" : "bg-surface text-fg",
                     !inMonth && "opacity-30",
                   )}
@@ -408,49 +409,52 @@ export function TeamScreen() {
         </ul>
       </section>
 
-      <section className="flex flex-col gap-2">
+      <section className="flex flex-col gap-3">
         <h2 className="text-sm font-medium">By person · {dayLabel}</h2>
-        <p className="text-xs text-muted">
-          Open a name for their tracker. Team hours toggle includes them in the charts above.
+        <p className="text-xs leading-5 text-muted">
+          Open a name for their tracker. Not started means no wake time that day. Off, vacation, and half day stay
+          even if wake is empty. Hours on/off only changes the team charts.
         </p>
-        {personHours.map(({ person, totals, open: o, done: d, status }) => (
+        {personHours.map(({ person, totals, open: o, done: d, bound }) => {
+          const presence = presenceOf(bound);
+          return (
           <div
             key={person.id}
             className={cn(
-              "flex flex-col gap-3 rounded-2xl bg-surface px-3 py-3 shadow-[0_0_0_1px_rgba(236,234,228,0.08)] sm:flex-row sm:items-center",
+              "flex flex-col gap-4 rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_rgba(236,234,228,0.08)] sm:flex-row sm:items-center",
               person.countInTeam === false ? "opacity-60" : "",
             )}
           >
             <button
               type="button"
-              className="flex min-w-0 flex-1 items-center gap-3 text-left"
+              className="flex min-w-0 flex-1 items-start gap-3 text-left"
               onClick={() => setDrill(person.id)}
             >
               <Avatar initials={person.initials} tone={person.tone} />
               <span className="min-w-0 flex-1">
-                <span className="flex min-w-0 items-center gap-2">
+                <span className="flex min-w-0 flex-wrap items-center gap-2">
                   <span className="truncate font-medium">{person.name}</span>
                   {person.role === "owner" ? <Chip>Owner</Chip> : null}
                   {person.adminRequested && person.role === "employee" ? <Chip>Requested admin</Chip> : null}
                 </span>
-                <span className="block text-xs text-muted">
+                <span className={cn("mt-1 block text-xs font-medium", presence.tone)}>{presence.label}</span>
+                <span className="mt-1 block text-xs leading-5 text-muted">
                   {person.department} · {formatHm(totals.productiveMin)} productive
                   {totals.travelMin ? ` · ${formatHm(totals.travelMin)} travelled` : ""}
                   {totals.deliveryMin ? ` · ${formatHm(totals.deliveryMin)} delivery` : ""}
-                  {status && status !== "working" ? ` · ${dayStatusLabel(status)}` : ""}
                   {d || o ? ` · ${d} ended · ${o} open` : ""}
                 </span>
               </span>
             </button>
-            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+            <div className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
               {person.role === "owner" ? (
-                <span className="text-xs text-muted">Access locked</span>
+                <span className="text-xs text-muted sm:px-2">Access locked</span>
               ) : (
                 <>
                   <select
                     value={person.role === "admin" ? "admin" : "employee"}
                     aria-label={`Access for ${person.name}`}
-                    className="h-10 min-w-[7.5rem] flex-1 rounded-full bg-surface-2 px-3 pr-8 text-sm sm:flex-none"
+                    className="h-11 w-full rounded-full bg-surface-2 px-3 pr-8 text-sm sm:w-auto sm:min-w-[8.5rem]"
                     onChange={(e) =>
                       promoteAdmin(person.id, e.target.value === "admin" ? "admin" : "employee")
                     }
@@ -460,7 +464,7 @@ export function TeamScreen() {
                   </select>
                   <button
                     type="button"
-                    className="h-10 px-3 text-sm text-muted hover:text-fg"
+                    className="h-11 w-full rounded-full bg-surface-2 px-4 text-sm text-muted hover:text-fg sm:w-auto"
                     onClick={() => {
                       if (
                         window.confirm(
@@ -481,7 +485,7 @@ export function TeamScreen() {
                 aria-checked={person.countInTeam !== false}
                 aria-label={`Count ${person.name} in team hours`}
                 className={cn(
-                  "h-10 rounded-full px-3 text-sm",
+                  "h-11 w-full rounded-full px-4 text-sm sm:w-auto",
                   person.countInTeam === false ? "bg-surface-2 text-muted" : "bg-work/20 text-fg",
                 )}
                 onClick={() => setCountInTeam(person.id, person.countInTeam === false)}
@@ -490,7 +494,8 @@ export function TeamScreen() {
               </button>
             </div>
           </div>
-        ))}
+          );
+        })}
         {invites.map((inv) => (
           <div
             key={inv.id}
@@ -510,7 +515,7 @@ export function TeamScreen() {
         ))}
       </section>
 
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <div className="flex flex-col gap-3 sm:flex-row">
         <Button
           className="flex-1"
           onClick={() =>

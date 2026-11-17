@@ -49,7 +49,7 @@ export function InviteDialog() {
             Close
           </button>
         </div>
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-5">
           <Field label="Work email">
             <Input
               type="email"

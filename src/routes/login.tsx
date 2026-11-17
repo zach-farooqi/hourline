@@ -72,7 +72,7 @@ function Login() {
         <p className="mt-6 text-sm text-muted">Sign-in is disabled.</p>
       ) : (
         <>
-          <form className="mt-6 flex flex-col gap-4" onSubmit={onEmail}>
+          <form className="mt-6 flex flex-col gap-5" onSubmit={onEmail}>
             <Field label="Email">
               <Input
                 type="email"

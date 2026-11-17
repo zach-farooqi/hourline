@@ -195,7 +195,7 @@ export function TrackerScreen({ personId }: { personId: string }) {
         <p className="mt-1 text-xs text-muted">
           Off and Vacation keep hours at 0. Half day is a label — logged time still counts.
         </p>
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {DAY_STATUS_OPTIONS.map((opt) => {
             const on = dayStatus === opt.id;
             return (
@@ -322,12 +322,12 @@ export function TrackerScreen({ personId }: { personId: string }) {
                       <span className="mt-0.5 block text-sm text-muted">{task.notes}</span>
                     ) : null}
                     {task.editedBy ? (
-                      <span className="mt-0.5 block text-[11px] text-faint">
+                      <span className="mt-1 block text-xs text-faint">
                         Edited by {task.editedBy}
                       </span>
                     ) : null}
                   </button>
-                  <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
+                  <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                     <Chip
                       className={cn(
                         tone === "work" && "bg-work/20 text-work",
@@ -398,19 +398,21 @@ function BoundCard({
   return (
     <div className="rounded-[22px] bg-surface p-4 shadow-[0_0_0_1px_rgba(236,234,228,0.08)]">
       <p className="text-xs text-muted">{label}</p>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
         <input
           type="time"
           value={value ?? ""}
           onChange={(e) => onChange(e.target.value)}
-          className="h-11 min-w-0 flex-1 rounded-xl bg-bg px-3 text-base tabular-nums text-fg"
+          className="h-12 w-full rounded-xl bg-bg px-3 text-base tabular-nums text-fg sm:min-w-0 sm:flex-1"
         />
-        <button type="button" className="h-11 rounded-xl bg-surface-2 px-4 text-sm" onClick={onNow}>
-          Now
-        </button>
-        <button type="button" className="h-11 rounded-xl px-3 text-sm text-muted" onClick={onClear}>
-          Clear
-        </button>
+        <div className="grid grid-cols-2 gap-3 sm:flex sm:w-auto">
+          <button type="button" className="h-12 rounded-xl bg-surface-2 px-4 text-sm" onClick={onNow}>
+            Now
+          </button>
+          <button type="button" className="h-12 rounded-xl bg-surface-2 px-4 text-sm text-muted" onClick={onClear}>
+            Clear
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -442,7 +444,7 @@ function TaskSheet({
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-bg/70 p-3 pt-10 sm:items-center sm:pt-3">
       <form
-        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-surface p-5 shadow-[0_0_0_1px_rgba(236,234,228,0.12)]"
+        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-surface p-4 shadow-[0_0_0_1px_rgba(236,234,228,0.12)] sm:p-6"
         onSubmit={(e) => {
           e.preventDefault();
           onSave({
@@ -459,7 +461,7 @@ function TaskSheet({
             Close
           </button>
         </div>
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-5">
           <label className="text-xs font-medium tracking-wide text-muted">
             Name
             <input
@@ -503,14 +505,14 @@ function TaskSheet({
                   <p className="mb-1.5 text-[11px] text-muted">
                     Type for this task · <span className="capitalize text-fg">{shown}</span>
                   </p>
-                  <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-5">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
                     {(["work", "personal", "break", "travel", "delivery"] as const).map((k) => (
                       <button
                         key={k}
                         type="button"
                         onClick={() => setDraft({ ...draft, kind: k })}
                         className={cn(
-                          "h-9 flex-1 rounded-md text-[11px] capitalize",
+                          "h-11 rounded-lg text-sm capitalize",
                           shown === k ? "bg-accent text-accent-fg" : "bg-surface-2 text-muted",
                         )}
                       >
@@ -530,7 +532,7 @@ function TaskSheet({
               onDelete={deleteStatus}
             />
           </MenuOpenScope>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <TimeField
               label="Start"
               value={draft.start ?? ""}
@@ -600,19 +602,19 @@ function TimeField({
         type="time"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="mt-1.5 h-11 w-full rounded-lg bg-surface-2 px-2 text-base text-fg"
+        className="mt-2 h-12 w-full rounded-lg bg-surface-2 px-3 text-base text-fg"
       />
-      <span className="mt-1 flex gap-1">
+      <span className="mt-2 grid grid-cols-2 gap-3">
         <button
           type="button"
-          className="h-11 flex-1 rounded-md bg-surface-2 text-[11px]"
+          className="h-12 rounded-lg bg-surface-2 text-sm"
           onClick={() => (onNow ? onNow() : onChange(nowHm()))}
         >
           Now
         </button>
         <button
           type="button"
-          className="h-11 flex-1 rounded-md bg-surface-2 text-[11px]"
+          className="h-12 rounded-lg bg-surface-2 text-sm"
           onClick={() => allowEmpty && onChange("")}
           disabled={!allowEmpty}
         >
