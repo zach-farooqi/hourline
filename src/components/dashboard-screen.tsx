@@ -249,7 +249,7 @@ export function DashboardScreen({ personId }: { personId: string }) {
   });
 
   return (
-    <div className="flex flex-col gap-8 pb-10">
+    <div className="flex min-w-0 flex-col gap-8 pb-10">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-2xl">
           <p className="text-[11px] uppercase tracking-[0.2em] text-faint">
@@ -332,7 +332,7 @@ export function DashboardScreen({ personId }: { personId: string }) {
         }}
       />
 
-      <section className="rounded-[28px] bg-surface p-4 shadow-[0_0_0_1px_rgba(236,234,228,0.08)] sm:p-5">
+      <section className="min-w-0 rounded-[28px] bg-surface p-4 shadow-[0_0_0_1px_rgba(236,234,228,0.08)] sm:p-5">
         <h2 className="text-sm font-medium">{yearView ? "Monthly breakdown" : "Weekly breakdown"}</h2>
         <p className="mt-1 text-xs leading-5 text-muted">
           {yearView

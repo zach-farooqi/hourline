@@ -298,7 +298,7 @@ export function AppShell() {
         </div>
       ) : null}
 
-      <main className="mx-auto w-full max-w-[1180px] flex-1 px-4 pt-6 pb-32 sm:px-8 md:pb-16">
+      <main className="mx-auto w-full min-w-0 max-w-[1180px] flex-1 px-4 pt-6 pb-32 sm:px-8 md:pb-16">
         {tab === "today" ? <TrackerScreen personId={trackerId} /> : null}
         {tab === "dashboard" ? <DashboardScreen personId={trackerId} /> : null}
         {tab === "inbox" ? <InboxScreen /> : null}

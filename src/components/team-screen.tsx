@@ -224,7 +224,7 @@ export function TeamScreen() {
   });
 
   return (
-    <div className="flex flex-col gap-6 pb-10">
+    <div className="flex min-w-0 flex-col gap-6 pb-10">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="text-[11px] uppercase tracking-[0.2em] text-faint">Team ledger</p>
@@ -303,7 +303,7 @@ export function TeamScreen() {
         }}
       />
 
-      <section className="rounded-[28px] bg-surface p-4 shadow-[0_0_0_1px_rgba(236,234,228,0.08)] sm:p-5">
+      <section className="min-w-0 rounded-[28px] bg-surface p-4 shadow-[0_0_0_1px_rgba(236,234,228,0.08)] sm:p-5">
         <h2 className="text-sm font-medium">{yearView ? "Monthly breakdown" : "Weekly breakdown"}</h2>
         <p className="mt-1 text-xs leading-5 text-muted">
           {yearView

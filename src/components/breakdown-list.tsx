@@ -17,6 +17,9 @@ export type BreakdownRow = {
   buffer: string;
 };
 
+const head = "sticky top-0 bg-surface px-4 pb-3 text-left text-xs font-medium whitespace-nowrap text-muted";
+const cell = "border-t border-border px-4 py-3 whitespace-nowrap";
+
 export function BreakdownList({
   rows,
   period,
@@ -29,92 +32,58 @@ export function BreakdownList({
   onSelect: (key: string) => void;
 }) {
   return (
-    <>
-      <ul className="mt-4 flex flex-col gap-3 lg:hidden">
-        {rows.map((row) => (
-          <li key={row.key}>
-            <button
-              type="button"
-              onClick={() => onSelect(row.key)}
-              className={cn(
-                "w-full rounded-2xl bg-bg px-4 py-4 text-left",
-                row.on && "shadow-[0_0_0_1px_rgba(236,234,228,0.35)]",
-              )}
-            >
-              <span className="flex items-start justify-between gap-4">
-                <span className="text-base font-medium">{row.label}</span>
-                <span className="shrink-0 text-right text-sm text-muted">{row.range}</span>
-              </span>
-              <span className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-                {showAway ? <Pair label="Away" value={String(row.away ?? 0)} /> : null}
-                <Pair label="Done" value={String(row.done)} />
-                <Pair label="Open" value={String(row.open)} />
-                <Pair label="Pending" value={String(row.pending)} tone="text-pending" />
-                <Pair label="Cancelled" value={String(row.cancelled)} tone="text-danger" />
-                <Pair label="Productive" value={row.productive} tone="text-work" />
-                <Pair label="Personal" value={row.personal} tone="text-personal" />
-                <Pair label="Travelled" value={row.travelled} tone="text-travel" />
-                <Pair label="Delivery" value={row.delivery} tone="text-delivery" />
-                <Pair label="Buffer" value={row.buffer} tone="text-buffer" />
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-
-      <div className="mt-4 hidden overflow-x-auto lg:block">
-        <table className="w-full min-w-[1080px] border-separate border-spacing-0 text-left text-sm whitespace-nowrap">
-          <thead className="text-xs text-faint">
+    <div className="mt-4 max-w-full min-w-0">
+      <p className="mb-2 text-xs text-muted">Swipe sideways. Each column stays on one line.</p>
+      <div className="max-w-full overflow-x-auto overscroll-x-contain pb-3">
+        <table className="w-max border-separate border-spacing-0 text-left text-sm">
+          <thead>
             <tr>
-              <th className="px-3 pb-3 font-medium">{period}</th>
-              <th className="px-3 pb-3 font-medium">Range</th>
-              {showAway ? <th className="px-3 pb-3 font-medium">Away</th> : null}
-              <th className="px-3 pb-3 font-medium">Done</th>
-              <th className="px-3 pb-3 font-medium">Open</th>
-              <th className="px-3 pb-3 font-medium">Pending</th>
-              <th className="px-3 pb-3 font-medium">Cancelled</th>
-              <th className="px-3 pb-3 font-medium">Productive</th>
-              <th className="px-3 pb-3 font-medium">Personal</th>
-              <th className="px-3 pb-3 font-medium">Travelled</th>
-              <th className="px-3 pb-3 font-medium">Delivery</th>
-              <th className="px-3 pb-3 font-medium">Buffer</th>
+              <th className={cn(head, "sticky left-0 z-20 min-w-[6.5rem] bg-surface")}>{period}</th>
+              <th className={cn(head, "min-w-[9.5rem]")}>Range</th>
+              {showAway ? <th className={cn(head, "min-w-[4.5rem]")}>Away</th> : null}
+              <th className={cn(head, "min-w-[4.5rem]")}>Done</th>
+              <th className={cn(head, "min-w-[4.5rem]")}>Open</th>
+              <th className={cn(head, "min-w-[5.5rem]")}>Pending</th>
+              <th className={cn(head, "min-w-[6.5rem]")}>Cancelled</th>
+              <th className={cn(head, "min-w-[6.5rem]")}>Productive</th>
+              <th className={cn(head, "min-w-[6rem]")}>Personal</th>
+              <th className={cn(head, "min-w-[6.5rem]")}>Travelled</th>
+              <th className={cn(head, "min-w-[6rem]")}>Delivery</th>
+              <th className={cn(head, "min-w-[5.5rem]")}>Buffer</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((row) => (
               <tr
                 key={row.key}
-                className={cn("cursor-pointer", row.on && "bg-surface-2/70")}
+                className="cursor-pointer"
                 onClick={() => onSelect(row.key)}
               >
-                <td className="border-t border-border px-3 py-3 font-medium">{row.label}</td>
-                <td className="border-t border-border px-3 py-3 text-muted">{row.range}</td>
-                {showAway ? (
-                  <td className="border-t border-border px-3 py-3 tabular-nums">{row.away ?? 0}</td>
-                ) : null}
-                <td className="border-t border-border px-3 py-3 tabular-nums">{row.done}</td>
-                <td className="border-t border-border px-3 py-3 tabular-nums">{row.open}</td>
-                <td className="border-t border-border px-3 py-3 tabular-nums text-pending">{row.pending}</td>
-                <td className="border-t border-border px-3 py-3 tabular-nums text-danger">{row.cancelled}</td>
-                <td className="border-t border-border px-3 py-3 tabular-nums text-work">{row.productive}</td>
-                <td className="border-t border-border px-3 py-3 tabular-nums text-personal">{row.personal}</td>
-                <td className="border-t border-border px-3 py-3 tabular-nums text-travel">{row.travelled}</td>
-                <td className="border-t border-border px-3 py-3 tabular-nums text-delivery">{row.delivery}</td>
-                <td className="border-t border-border px-3 py-3 tabular-nums text-buffer">{row.buffer}</td>
+                <td
+                  className={cn(
+                    cell,
+                    "sticky left-0 z-10 min-w-[6.5rem] bg-surface font-medium",
+                    row.on && "text-fg shadow-[inset_3px_0_0_#d7e4d6]",
+                  )}
+                >
+                  {row.label}
+                </td>
+                <td className={cn(cell, "min-w-[9.5rem] text-muted")}>{row.range}</td>
+                {showAway ? <td className={cn(cell, "tabular-nums")}>{row.away ?? 0}</td> : null}
+                <td className={cn(cell, "tabular-nums")}>{row.done}</td>
+                <td className={cn(cell, "tabular-nums")}>{row.open}</td>
+                <td className={cn(cell, "tabular-nums text-pending")}>{row.pending}</td>
+                <td className={cn(cell, "tabular-nums text-danger")}>{row.cancelled}</td>
+                <td className={cn(cell, "tabular-nums text-work")}>{row.productive}</td>
+                <td className={cn(cell, "tabular-nums text-personal")}>{row.personal}</td>
+                <td className={cn(cell, "tabular-nums text-travel")}>{row.travelled}</td>
+                <td className={cn(cell, "tabular-nums text-delivery")}>{row.delivery}</td>
+                <td className={cn(cell, "tabular-nums text-buffer")}>{row.buffer}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-    </>
-  );
-}
-
-function Pair({ label, value, tone }: { label: string; value: string; tone?: string }) {
-  return (
-    <span className="flex items-baseline justify-between gap-3">
-      <span className="text-muted">{label}</span>
-      <span className={cn("tabular-nums", tone)}>{value}</span>
-    </span>
+    </div>
   );
 }
