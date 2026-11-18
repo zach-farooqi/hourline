@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export type BreakdownRow = {
@@ -17,9 +18,6 @@ export type BreakdownRow = {
   buffer: string;
 };
 
-const head = "sticky top-0 bg-surface px-4 pb-3 text-left text-xs font-medium whitespace-nowrap text-muted";
-const cell = "border-t border-border px-4 py-3 whitespace-nowrap";
-
 export function BreakdownList({
   rows,
   period,
@@ -32,58 +30,96 @@ export function BreakdownList({
   onSelect: (key: string) => void;
 }) {
   return (
-    <div className="mt-4 max-w-full min-w-0">
-      <p className="mb-2 text-xs text-muted">Swipe sideways. Each column stays on one line.</p>
-      <div className="max-w-full overflow-x-auto overscroll-x-contain pb-3">
+    <>
+      <ul className="mt-4 flex flex-col gap-3 xl:hidden">
+        {rows.map((row) => (
+          <li key={row.key}>
+            <button
+              type="button"
+              onClick={() => onSelect(row.key)}
+              className={cn(
+                "w-full rounded-2xl bg-bg px-4 py-4 text-left",
+                row.on && "shadow-[inset_3px_0_0_#d7e4d6]",
+              )}
+            >
+              <span className="flex items-baseline justify-between gap-4">
+                <span className="text-base font-medium">{row.label}</span>
+                <span className="shrink-0 text-sm whitespace-nowrap text-muted">{row.range}</span>
+              </span>
+              <span className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {showAway ? <Pair label="Away" value={String(row.away ?? 0)} /> : null}
+                <Pair label="Done" value={String(row.done)} />
+                <Pair label="Open" value={String(row.open)} />
+                <Pair label="Pending" value={String(row.pending)} tone="text-pending" />
+                <Pair label="Cancelled" value={String(row.cancelled)} tone="text-danger" />
+                <Pair label="Productive" value={row.productive} tone="text-work" />
+                <Pair label="Personal" value={row.personal} tone="text-personal" />
+                <Pair label="Travelled" value={row.travelled} tone="text-travel" />
+                <Pair label="Delivery" value={row.delivery} tone="text-delivery" />
+                <Pair label="Buffer" value={row.buffer} tone="text-buffer" />
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-4 hidden max-w-full overflow-x-auto pb-2 xl:block">
         <table className="w-max border-separate border-spacing-0 text-left text-sm">
           <thead>
             <tr>
-              <th className={cn(head, "sticky left-0 z-20 min-w-[6.5rem] bg-surface")}>{period}</th>
-              <th className={cn(head, "min-w-[9.5rem]")}>Range</th>
-              {showAway ? <th className={cn(head, "min-w-[4.5rem]")}>Away</th> : null}
-              <th className={cn(head, "min-w-[4.5rem]")}>Done</th>
-              <th className={cn(head, "min-w-[4.5rem]")}>Open</th>
-              <th className={cn(head, "min-w-[5.5rem]")}>Pending</th>
-              <th className={cn(head, "min-w-[6.5rem]")}>Cancelled</th>
-              <th className={cn(head, "min-w-[6.5rem]")}>Productive</th>
-              <th className={cn(head, "min-w-[6rem]")}>Personal</th>
-              <th className={cn(head, "min-w-[6.5rem]")}>Travelled</th>
-              <th className={cn(head, "min-w-[6rem]")}>Delivery</th>
-              <th className={cn(head, "min-w-[5.5rem]")}>Buffer</th>
+              <Th>{period}</Th>
+              <Th>Range</Th>
+              {showAway ? <Th>Away</Th> : null}
+              <Th>Done</Th>
+              <Th>Open</Th>
+              <Th>Pending</Th>
+              <Th>Cancelled</Th>
+              <Th>Productive</Th>
+              <Th>Personal</Th>
+              <Th>Travelled</Th>
+              <Th>Delivery</Th>
+              <Th>Buffer</Th>
             </tr>
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr
-                key={row.key}
-                className="cursor-pointer"
-                onClick={() => onSelect(row.key)}
-              >
-                <td
-                  className={cn(
-                    cell,
-                    "sticky left-0 z-10 min-w-[6.5rem] bg-surface font-medium",
-                    row.on && "text-fg shadow-[inset_3px_0_0_#d7e4d6]",
-                  )}
-                >
-                  {row.label}
-                </td>
-                <td className={cn(cell, "min-w-[9.5rem] text-muted")}>{row.range}</td>
-                {showAway ? <td className={cn(cell, "tabular-nums")}>{row.away ?? 0}</td> : null}
-                <td className={cn(cell, "tabular-nums")}>{row.done}</td>
-                <td className={cn(cell, "tabular-nums")}>{row.open}</td>
-                <td className={cn(cell, "tabular-nums text-pending")}>{row.pending}</td>
-                <td className={cn(cell, "tabular-nums text-danger")}>{row.cancelled}</td>
-                <td className={cn(cell, "tabular-nums text-work")}>{row.productive}</td>
-                <td className={cn(cell, "tabular-nums text-personal")}>{row.personal}</td>
-                <td className={cn(cell, "tabular-nums text-travel")}>{row.travelled}</td>
-                <td className={cn(cell, "tabular-nums text-delivery")}>{row.delivery}</td>
-                <td className={cn(cell, "tabular-nums text-buffer")}>{row.buffer}</td>
+              <tr key={row.key} className="cursor-pointer" onClick={() => onSelect(row.key)}>
+                <Td className={cn("font-medium", row.on && "shadow-[inset_3px_0_0_#d7e4d6]")}>{row.label}</Td>
+                <Td className="text-muted">{row.range}</Td>
+                {showAway ? <Td>{row.away ?? 0}</Td> : null}
+                <Td>{row.done}</Td>
+                <Td>{row.open}</Td>
+                <Td className="text-pending">{row.pending}</Td>
+                <Td className="text-danger">{row.cancelled}</Td>
+                <Td className="text-work">{row.productive}</Td>
+                <Td className="text-personal">{row.personal}</Td>
+                <Td className="text-travel">{row.travelled}</Td>
+                <Td className="text-delivery">{row.delivery}</Td>
+                <Td className="text-buffer">{row.buffer}</Td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-    </div>
+    </>
+  );
+}
+
+function Pair({ label, value, tone }: { label: string; value: string; tone?: string }) {
+  return (
+    <span className="flex items-baseline justify-between gap-3 border-t border-border pt-2">
+      <span className="text-sm text-muted">{label}</span>
+      <span className={cn("text-sm whitespace-nowrap tabular-nums", tone)}>{value}</span>
+    </span>
+  );
+}
+
+function Th({ children }: { children: string }) {
+  return <th className="px-4 pb-3 text-left text-sm font-medium whitespace-nowrap text-muted">{children}</th>;
+}
+
+function Td({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <td className={cn("border-t border-border px-4 py-3 whitespace-nowrap tabular-nums", className)}>{children}</td>
   );
 }
