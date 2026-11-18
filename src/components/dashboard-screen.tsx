@@ -220,7 +220,6 @@ export function DashboardScreen({ personId }: { personId: string }) {
   const selectedBound = bounds.find((b) => b.personId === personId && b.date === date);
   const selectedTotals = totalsOn(date);
   const selectedWeek = weeks.find((wk) => date >= wk.start && date <= wk.end) ?? weeks[weeks.length - 1];
-  const statusName = (id: string) => statuses.find((s) => s.id === id)?.name;
   const breakdownRows: BreakdownRow[] = groups.map((wk) => {
     const tot = wk.days.reduce((acc, iso) => addTotals(acc, totalsOn(iso)), emptyTotals());
     const inWeek = (t: Task) => wk.days.includes(t.date);
@@ -233,13 +232,13 @@ export function DashboardScreen({ personId }: { personId: string }) {
         const st = bounds.find((b) => b.personId === personId && b.date === iso)?.dayStatus;
         return st === "off" || st === "vacation";
       }).length,
-      done: mine.filter((t) => inWeek(t) && statusName(t.statusId) === "Completed").length,
+      done: mine.filter((t) => inWeek(t) && statusName(t) === "Completed").length,
       open: mine.filter((t) => {
-        const n = statusName(t.statusId);
+        const n = statusName(t);
         return inWeek(t) && (n === "In Progress" || n === "On Hold");
       }).length,
-      pending: mine.filter((t) => inWeek(t) && statusName(t.statusId) === "Pending").length,
-      cancelled: mine.filter((t) => inWeek(t) && statusName(t.statusId) === "Cancelled").length,
+      pending: mine.filter((t) => inWeek(t) && statusName(t) === "Pending").length,
+      cancelled: mine.filter((t) => inWeek(t) && statusName(t) === "Cancelled").length,
       productive: formatHm(tot.productiveMin),
       personal: formatHm(tot.personalMin),
       travelled: formatHm(tot.travelMin),
