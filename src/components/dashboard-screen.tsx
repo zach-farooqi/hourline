@@ -304,28 +304,29 @@ export function DashboardScreen({ personId }: { personId: string }) {
         }}
       />
 
-      <section className="overflow-x-auto rounded-[28px] bg-surface p-5 shadow-[0_0_0_1px_rgba(236,234,228,0.08)]">
+      <section className="min-w-0 rounded-[28px] bg-surface p-4 shadow-[0_0_0_1px_rgba(236,234,228,0.08)] sm:p-5">
         <h2 className="text-sm font-medium">{yearView ? "Monthly breakdown" : "Weekly breakdown"}</h2>
-        <p className="mt-1 text-xs text-muted">
+        <p className="mt-1 text-xs leading-5 text-muted">
           {yearView
-            ? "Tap a month to open its weeks. Away = Off or Vacation days."
-            : "Tap a week to open its Deep dive. Open = In Progress or On Hold. Pending = not started."}
+            ? "Tap a month to open its weeks. Away = Off or Vacation days. Swipe sideways for every column."
+            : "Tap a week to open its Deep dive. Swipe sideways. Open = In Progress or On Hold. Pending = not started."}
         </p>
-        <table className="mt-4 w-full min-w-[640px] text-left text-sm">
-          <thead className="text-[11px] uppercase tracking-[0.12em] text-faint">
-            <tr>
-              <th className="pb-2 font-medium">{yearView ? "Month" : "Week"}</th>
-              <th className="pb-2 font-medium">Range</th>
-              <th className="pb-2 font-medium">Away</th>
-              <th className="pb-2 font-medium">Done</th>
-              <th className="pb-2 font-medium">Open</th>
-              <th className="pb-2 font-medium">Pending</th>
-              <th className="pb-2 font-medium">Cancelled</th>
-              <th className="pb-2 font-medium">Productive</th>
-              <th className="pb-2 font-medium">Personal</th>
-              <th className="pb-2 font-medium">Travelled</th>
-              <th className="pb-2 font-medium">Delivery</th>
-              <th className="pb-2 font-medium">Buffer</th>
+        <div className="mt-4 max-w-full overflow-x-auto overscroll-x-contain pb-1">
+        <table className="w-max border-separate border-spacing-0 text-left text-sm">
+          <thead>
+            <tr className="text-xs text-muted">
+              <th className="sticky left-0 z-20 min-w-[5.5rem] bg-surface px-4 pb-3 text-left font-medium whitespace-nowrap">{yearView ? "Month" : "Week"}</th>
+              <th className="min-w-[9.5rem] px-4 pb-3 text-left font-medium whitespace-nowrap">Range</th>
+              <th className="min-w-[4.5rem] px-4 pb-3 text-left font-medium whitespace-nowrap">Away</th>
+              <th className="min-w-[4.5rem] px-4 pb-3 text-left font-medium whitespace-nowrap">Done</th>
+              <th className="min-w-[4.5rem] px-4 pb-3 text-left font-medium whitespace-nowrap">Open</th>
+              <th className="min-w-[5.5rem] px-4 pb-3 text-left font-medium whitespace-nowrap">Pending</th>
+              <th className="min-w-[6.25rem] px-4 pb-3 text-left font-medium whitespace-nowrap">Cancelled</th>
+              <th className="min-w-[6.75rem] px-4 pb-3 text-left font-medium whitespace-nowrap">Productive</th>
+              <th className="min-w-[6.25rem] px-4 pb-3 text-left font-medium whitespace-nowrap">Personal</th>
+              <th className="min-w-[6.5rem] px-4 pb-3 text-left font-medium whitespace-nowrap">Travelled</th>
+              <th className="min-w-[6.25rem] px-4 pb-3 text-left font-medium whitespace-nowrap">Delivery</th>
+              <th className="min-w-[5.5rem] px-4 pb-3 text-left font-medium whitespace-nowrap">Buffer</th>
             </tr>
           </thead>
           <tbody>
@@ -360,29 +361,30 @@ export function DashboardScreen({ personId }: { personId: string }) {
               return (
                 <tr
                   key={wk.label}
-                  className={cn("cursor-pointer border-t border-border", on && "bg-surface-2/60")}
+                  className={cn("cursor-pointer", on && "bg-surface-2")}
                   onClick={() => {
                     if (yearView) setLedgerSpan("month");
                     setDate(wk.start);
                   }}
                 >
-                  <td className="py-3 font-medium">{wk.label}</td>
-                  <td className="py-3 text-muted">{wk.range}</td>
-                  <td className="py-3 tabular-nums">{awayWk}</td>
-                  <td className="py-3 tabular-nums">{done}</td>
-                  <td className="py-3 tabular-nums">{open}</td>
-                  <td className="py-3 tabular-nums text-pending">{pendingWk}</td>
-                  <td className="py-3 tabular-nums text-danger">{cancelledWk}</td>
-                  <td className="py-3 tabular-nums text-work">{formatHm(tot.productiveMin)}</td>
-                  <td className="py-3 tabular-nums text-personal">{formatHm(tot.personalMin)}</td>
-                  <td className="py-3 tabular-nums text-travel">{formatHm(tot.travelMin)}</td>
-                  <td className="py-3 tabular-nums text-delivery">{formatHm(tot.deliveryMin)}</td>
-                  <td className="py-3 tabular-nums text-buffer">{formatHm(tot.bufferMin)}</td>
+                  <td className={cn("sticky left-0 z-10 border-t border-border bg-surface px-4 py-3 font-medium whitespace-nowrap", on && "bg-surface-2")}>{wk.label}</td>
+                  <td className="border-t border-border px-4 py-3 whitespace-nowrap text-muted">{wk.range}</td>
+                  <td className="border-t border-border px-4 py-3 whitespace-nowrap tabular-nums">{awayWk}</td>
+                  <td className="border-t border-border px-4 py-3 whitespace-nowrap tabular-nums">{done}</td>
+                  <td className="border-t border-border px-4 py-3 whitespace-nowrap tabular-nums">{open}</td>
+                  <td className="border-t border-border px-4 py-3 whitespace-nowrap tabular-nums text-pending">{pendingWk}</td>
+                  <td className="border-t border-border px-4 py-3 whitespace-nowrap tabular-nums text-danger">{cancelledWk}</td>
+                  <td className="border-t border-border px-4 py-3 whitespace-nowrap tabular-nums text-work">{formatHm(tot.productiveMin)}</td>
+                  <td className="border-t border-border px-4 py-3 whitespace-nowrap tabular-nums text-personal">{formatHm(tot.personalMin)}</td>
+                  <td className="border-t border-border px-4 py-3 whitespace-nowrap tabular-nums text-travel">{formatHm(tot.travelMin)}</td>
+                  <td className="border-t border-border px-4 py-3 whitespace-nowrap tabular-nums text-delivery">{formatHm(tot.deliveryMin)}</td>
+                  <td className="border-t border-border px-4 py-3 whitespace-nowrap tabular-nums text-buffer">{formatHm(tot.bufferMin)}</td>
                 </tr>
               );
             })}
           </tbody>
         </table>
+        </div>
       </section>
 
       {!yearView && selectedWeek ? (
