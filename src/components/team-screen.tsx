@@ -1,7 +1,6 @@
 import { Button, Avatar, Chip } from "@/components/ui";
 import { LedgerStat, engineTasks } from "@/components/day-map";
 import { DailySplitChart, rollSplit, type SplitDay } from "@/components/daily-split";
-import { BreakdownList, type BreakdownRow } from "@/components/breakdown-list";
 import { computeDayTotals, cancelledWorkMinutes, pendingWorkMinutes, parseHm, withDayStatus, type DayTotals } from "@/lib/hour-math";
 import { useDesignStore } from "@/lib/design-store";
 import { exportTeamMonth } from "@/lib/export-report";
@@ -199,29 +198,6 @@ export function TeamScreen() {
     month: "long",
     day: "numeric",
   });
-  const statusName = (id: string) => statuses.find((s) => s.id === id)?.name;
-  const breakdownRows: BreakdownRow[] = groups.map((wk) => {
-    const tot = wk.days.reduce((acc, iso) => addTotals(acc, companyDay(iso)), emptyTotals());
-    const weekTasks = tasks.filter((t) => wk.days.includes(t.date) && countedIds.has(t.personId));
-    return {
-      key: wk.start,
-      label: wk.label,
-      range: wk.range,
-      on: yearView ? date.startsWith(wk.start.slice(0, 7)) : selectedWeek?.label === wk.label,
-      done: weekTasks.filter((t) => statusName(t.statusId) === "Completed").length,
-      open: weekTasks.filter((t) => {
-        const n = statusName(t.statusId);
-        return n === "In Progress" || n === "On Hold";
-      }).length,
-      pending: weekTasks.filter((t) => statusName(t.statusId) === "Pending").length,
-      cancelled: weekTasks.filter((t) => statusName(t.statusId) === "Cancelled").length,
-      productive: formatHm(tot.productiveMin),
-      personal: formatHm(tot.personalMin),
-      travelled: formatHm(tot.travelMin),
-      delivery: formatHm(tot.deliveryMin),
-      buffer: formatHm(tot.bufferMin),
-    };
-  });
 
   return (
     <div className="flex min-w-0 flex-col gap-6 pb-10">
@@ -303,21 +279,69 @@ export function TeamScreen() {
         }}
       />
 
-      <section className="min-w-0 rounded-[28px] bg-surface p-4 shadow-[0_0_0_1px_rgba(236,234,228,0.08)] sm:p-5">
+      <section className="overflow-x-auto rounded-[28px] bg-surface p-5 shadow-[0_0_0_1px_rgba(236,234,228,0.08)]">
         <h2 className="text-sm font-medium">{yearView ? "Monthly breakdown" : "Weekly breakdown"}</h2>
-        <p className="mt-1 text-xs leading-5 text-muted">
+        <p className="mt-1 text-xs text-muted">
           {yearView
             ? "Tap a month to open its weeks."
             : "Tap a week for its Deep dive. Open = In Progress or On Hold. Pending = not started."}
         </p>
-        <BreakdownList
-          rows={breakdownRows}
-          period={yearView ? "Month" : "Week"}
-          onSelect={(key) => {
-            if (yearView) setLedgerSpan("month");
-            setDate(key);
-          }}
-        />
+        <table className="mt-4 w-full min-w-[720px] text-left text-sm">
+          <thead className="text-[11px] uppercase tracking-[0.12em] text-faint">
+            <tr>
+              <th className="pb-2 font-medium">{yearView ? "Month" : "Week"}</th>
+              <th className="pb-2 font-medium">Range</th>
+              <th className="pb-2 font-medium">Done</th>
+              <th className="pb-2 font-medium">Open</th>
+              <th className="pb-2 font-medium">Pending</th>
+              <th className="pb-2 font-medium">Cancelled</th>
+              <th className="pb-2 font-medium">Productive</th>
+              <th className="pb-2 font-medium">Personal</th>
+              <th className="pb-2 font-medium">Travelled</th>
+              <th className="pb-2 font-medium">Delivery</th>
+              <th className="pb-2 font-medium">Buffer</th>
+            </tr>
+          </thead>
+          <tbody>
+            {groups.map((wk) => {
+              const tot = wk.days.reduce((acc, iso) => addTotals(acc, companyDay(iso)), emptyTotals());
+              const weekTasks = tasks.filter((t) => wk.days.includes(t.date) && countedIds.has(t.personId));
+              const nameOf = (id: string) => statuses.find((s) => s.id === id)?.name;
+              const doneWk = weekTasks.filter((t) => nameOf(t.statusId) === "Completed").length;
+              const openWk = weekTasks.filter((t) => {
+                const n = nameOf(t.statusId);
+                return n === "In Progress" || n === "On Hold";
+              }).length;
+              const pendingWk = weekTasks.filter((t) => nameOf(t.statusId) === "Pending").length;
+              const cancelWk = weekTasks.filter((t) => nameOf(t.statusId) === "Cancelled").length;
+              const on = yearView
+                ? date.startsWith(wk.start.slice(0, 7))
+                : selectedWeek?.label === wk.label;
+              return (
+                <tr
+                  key={wk.label}
+                  className={cn("cursor-pointer border-t border-border", on && "bg-surface-2/60")}
+                  onClick={() => {
+                    if (yearView) setLedgerSpan("month");
+                    setDate(wk.start);
+                  }}
+                >
+                  <td className="py-3 font-medium">{wk.label}</td>
+                  <td className="py-3 text-muted">{wk.range}</td>
+                  <td className="py-3 tabular-nums">{doneWk}</td>
+                  <td className="py-3 tabular-nums">{openWk}</td>
+                  <td className="py-3 tabular-nums text-pending">{pendingWk}</td>
+                  <td className="py-3 tabular-nums text-danger">{cancelWk}</td>
+                  <td className="py-3 tabular-nums text-work">{formatHm(tot.productiveMin)}</td>
+                  <td className="py-3 tabular-nums text-personal">{formatHm(tot.personalMin)}</td>
+                  <td className="py-3 tabular-nums text-travel">{formatHm(tot.travelMin)}</td>
+                  <td className="py-3 tabular-nums text-delivery">{formatHm(tot.deliveryMin)}</td>
+                  <td className="py-3 tabular-nums text-buffer">{formatHm(tot.bufferMin)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </section>
       {!yearView && selectedWeek ? (
         <section>

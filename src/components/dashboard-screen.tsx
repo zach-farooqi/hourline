@@ -2,7 +2,6 @@ import { Button, Chip, statusChipClass } from "@/components/ui";
 import { exportPersonMonth } from "@/lib/export-report";
 import { LedgerStat, LoggedGantt, engineTasks } from "@/components/day-map";
 import { DailySplitChart, rollSplit, type SplitDay } from "@/components/daily-split";
-import { BreakdownList, type BreakdownRow } from "@/components/breakdown-list";
 import {
   computeDayTotals,
   cancelledWorkMinutes,
@@ -220,32 +219,6 @@ export function DashboardScreen({ personId }: { personId: string }) {
   const selectedBound = bounds.find((b) => b.personId === personId && b.date === date);
   const selectedTotals = totalsOn(date);
   const selectedWeek = weeks.find((wk) => date >= wk.start && date <= wk.end) ?? weeks[weeks.length - 1];
-  const breakdownRows: BreakdownRow[] = groups.map((wk) => {
-    const tot = wk.days.reduce((acc, iso) => addTotals(acc, totalsOn(iso)), emptyTotals());
-    const inWeek = (t: Task) => wk.days.includes(t.date);
-    return {
-      key: wk.start,
-      label: wk.label,
-      range: wk.range,
-      on: yearView ? date.startsWith(wk.start.slice(0, 7)) : selectedWeek?.label === wk.label,
-      away: wk.days.filter((iso) => {
-        const st = bounds.find((b) => b.personId === personId && b.date === iso)?.dayStatus;
-        return st === "off" || st === "vacation";
-      }).length,
-      done: mine.filter((t) => inWeek(t) && statusName(t) === "Completed").length,
-      open: mine.filter((t) => {
-        const n = statusName(t);
-        return inWeek(t) && (n === "In Progress" || n === "On Hold");
-      }).length,
-      pending: mine.filter((t) => inWeek(t) && statusName(t) === "Pending").length,
-      cancelled: mine.filter((t) => inWeek(t) && statusName(t) === "Cancelled").length,
-      productive: formatHm(tot.productiveMin),
-      personal: formatHm(tot.personalMin),
-      travelled: formatHm(tot.travelMin),
-      delivery: formatHm(tot.deliveryMin),
-      buffer: formatHm(tot.bufferMin),
-    };
-  });
 
   return (
     <div className="flex min-w-0 flex-col gap-8 pb-10">
@@ -331,22 +304,85 @@ export function DashboardScreen({ personId }: { personId: string }) {
         }}
       />
 
-      <section className="min-w-0 rounded-[28px] bg-surface p-4 shadow-[0_0_0_1px_rgba(236,234,228,0.08)] sm:p-5">
+      <section className="overflow-x-auto rounded-[28px] bg-surface p-5 shadow-[0_0_0_1px_rgba(236,234,228,0.08)]">
         <h2 className="text-sm font-medium">{yearView ? "Monthly breakdown" : "Weekly breakdown"}</h2>
-        <p className="mt-1 text-xs leading-5 text-muted">
+        <p className="mt-1 text-xs text-muted">
           {yearView
             ? "Tap a month to open its weeks. Away = Off or Vacation days."
             : "Tap a week to open its Deep dive. Open = In Progress or On Hold. Pending = not started."}
         </p>
-        <BreakdownList
-          rows={breakdownRows}
-          period={yearView ? "Month" : "Week"}
-          showAway
-          onSelect={(key) => {
-            if (yearView) setLedgerSpan("month");
-            setDate(key);
-          }}
-        />
+        <table className="mt-4 w-full min-w-[640px] text-left text-sm">
+          <thead className="text-[11px] uppercase tracking-[0.12em] text-faint">
+            <tr>
+              <th className="pb-2 font-medium">{yearView ? "Month" : "Week"}</th>
+              <th className="pb-2 font-medium">Range</th>
+              <th className="pb-2 font-medium">Away</th>
+              <th className="pb-2 font-medium">Done</th>
+              <th className="pb-2 font-medium">Open</th>
+              <th className="pb-2 font-medium">Pending</th>
+              <th className="pb-2 font-medium">Cancelled</th>
+              <th className="pb-2 font-medium">Productive</th>
+              <th className="pb-2 font-medium">Personal</th>
+              <th className="pb-2 font-medium">Travelled</th>
+              <th className="pb-2 font-medium">Delivery</th>
+              <th className="pb-2 font-medium">Buffer</th>
+            </tr>
+          </thead>
+          <tbody>
+            {groups.map((wk) => {
+              const tot = wk.days.reduce((acc, iso) => addTotals(acc, totalsOn(iso)), emptyTotals());
+              const awayWk = wk.days.filter((iso) => {
+                const st = bounds.find((b) => b.personId === personId && b.date === iso)?.dayStatus;
+                return st === "off" || st === "vacation";
+              }).length;
+              const done = mine.filter(
+                (t) =>
+                  wk.days.includes(t.date) &&
+                  statuses.find((s) => s.id === t.statusId)?.name === "Completed",
+              ).length;
+              const open = mine.filter((t) => {
+                const n = statuses.find((s) => s.id === t.statusId)?.name;
+                return wk.days.includes(t.date) && (n === "In Progress" || n === "On Hold");
+              }).length;
+              const cancelledWk = mine.filter(
+                (t) =>
+                  wk.days.includes(t.date) &&
+                  statuses.find((s) => s.id === t.statusId)?.name === "Cancelled",
+              ).length;
+              const pendingWk = mine.filter(
+                (t) =>
+                  wk.days.includes(t.date) &&
+                  statuses.find((s) => s.id === t.statusId)?.name === "Pending",
+              ).length;
+              const on = yearView
+                ? date.startsWith(wk.start.slice(0, 7))
+                : selectedWeek?.label === wk.label;
+              return (
+                <tr
+                  key={wk.label}
+                  className={cn("cursor-pointer border-t border-border", on && "bg-surface-2/60")}
+                  onClick={() => {
+                    if (yearView) setLedgerSpan("month");
+                    setDate(wk.start);
+                  }}
+                >
+                  <td className="py-3 font-medium">{wk.label}</td>
+                  <td className="py-3 text-muted">{wk.range}</td>
+                  <td className="py-3 tabular-nums">{awayWk}</td>
+                  <td className="py-3 tabular-nums">{done}</td>
+                  <td className="py-3 tabular-nums">{open}</td>
+                  <td className="py-3 tabular-nums text-pending">{pendingWk}</td>
+                  <td className="py-3 tabular-nums text-danger">{cancelledWk}</td>
+                  <td className="py-3 tabular-nums text-work">{formatHm(tot.productiveMin)}</td>
+                  <td className="py-3 tabular-nums text-personal">{formatHm(tot.personalMin)}</td>
+                  <td className="py-3 tabular-nums text-travel">{formatHm(tot.travelMin)}</td>
+                  <td className="py-3 tabular-nums text-delivery">{formatHm(tot.deliveryMin)}</td>
+                  <td className="py-3 tabular-nums text-buffer">{formatHm(tot.bufferMin)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </section>
 
       {!yearView && selectedWeek ? (
