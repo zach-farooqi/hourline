@@ -6,6 +6,7 @@ Personal daily tracker + Pryd company layer.
 - Database: Supabase Postgres
 - Host: Vercel
 - Full product note: [COMPLETE-NOTES.md](./COMPLETE-NOTES.md)
+- Live Supabase database: [DATABASE.md](./DATABASE.md)
 - How to click-test: [HOW-TO-TEST.md](./HOW-TO-TEST.md)
 - Which file does what: [CODE-GUIDE.md](./CODE-GUIDE.md)
 
